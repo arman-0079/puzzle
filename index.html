@@ -405,10 +405,15 @@
               <span id="pdf-lock-badge" class="text-[9px] font-mono-tech uppercase px-1.5 py-0.2 rounded bg-slate-800 text-slate-400 border border-slate-700">
                 EMPTY
               </span>
-              <span id="cloud-sync-badge" class="inline-flex items-center gap-1 text-[9px] font-mono-tech uppercase px-1.5 py-0.2 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-400/30">
+              <button
+                id="cloud-sync-badge"
+                type="button"
+                title="Cloud Sync Status (Click to configure for GitHub / External Hosting)"
+                class="inline-flex items-center gap-1 text-[9px] font-mono-tech uppercase px-1.5 py-0.2 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-400/30 cursor-pointer hover:border-cyan-300/60 transition-colors"
+              >
                 <span id="cloud-sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
                 <span id="cloud-sync-text">CONNECTING</span>
-              </span>
+              </button>
             </div>
             <p id="pdf-payload-name" class="text-xs font-mono-tech text-slate-200 truncate">
               No protected PDF locked in vault
@@ -914,7 +919,45 @@
           </button>
         </div>
 
-        <!-- Feature 3: Logout / Lock Admin Session -->
+        <!-- Feature 3: Global Cloud Sync Setup for GitHub / External Hosting -->
+        <div class="rounded-xl bg-slate-900/75 border border-slate-800 p-3.5 mb-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-mono-tech uppercase tracking-wider text-slate-400">
+              GitHub / Global Cloud Sync
+            </span>
+            <span id="admin-cloud-state" class="text-[10px] font-mono-tech font-semibold text-amber-300">
+              LOCAL ONLY
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 leading-relaxed">
+            Paste your Cloud Web Config JSON below to enable cross-device sync on GitHub Pages, then download the pre-configured HTML file.
+          </p>
+          <textarea
+            id="cloud-config-input"
+            rows="3"
+            placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'
+            class="w-full px-2.5 py-2 rounded-lg bg-slate-950/90 border border-slate-700/90 text-slate-100 placeholder-slate-500 font-mono-tech text-[11px] focus:outline-none focus:border-cyan-400 transition-all resize-none"
+          ></textarea>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              id="connect-cloud-btn"
+              type="button"
+              class="py-2 px-2.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/45 text-cyan-200 font-semibold text-[11px] transition-all cursor-pointer"
+            >
+              Connect Sync
+            </button>
+            <button
+              id="download-github-html-btn"
+              type="button"
+              class="py-2 px-2.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-emerald-200 font-semibold text-[11px] transition-all cursor-pointer"
+            >
+              Export GitHub HTML
+            </button>
+          </div>
+          <p id="cloud-config-status" class="hidden text-[11px] font-mono-tech text-center"></p>
+        </div>
+
+        <!-- Feature 4: Logout / Lock Admin Session -->
         <button
           id="admin-logout-btn"
           type="button"
@@ -965,9 +1008,15 @@
       const MAX_CLOUD_PDF_BYTES = 7 * 1024 * 1024; // 7 MB max for global sync
       const PDF_CHUNK_CHAR_SIZE = 700000; // ~700 KB per chunk document (under 1 MiB limit)
 
+      // Paste your Cloud Web Config object here before uploading to GitHub Pages
+      // so every visitor automatically connects to LIVE SYNC:
+      const CUSTOM_CLOUD_CONFIG = null;
+
       const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
       const firebaseConfig =
-        typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        typeof __firebase_config !== 'undefined'
+          ? JSON.parse(__firebase_config)
+          : CUSTOM_CLOUD_CONFIG;
 
       function getSolvedState(size) {
         const total = size * size;
@@ -1013,6 +1062,7 @@
 
       // Protected PDF & Sync DOM Elements
       const pdfLockBadgeEl = document.getElementById('pdf-lock-badge');
+      const cloudSyncBadgeEl = document.getElementById('cloud-sync-badge');
       const cloudSyncDotEl = document.getElementById('cloud-sync-dot');
       const cloudSyncTextEl = document.getElementById('cloud-sync-text');
       const pdfPayloadNameEl = document.getElementById('pdf-payload-name');
@@ -1070,6 +1120,11 @@
       const vaultPwStatusEl = document.getElementById('vault-pw-status');
       const adminManagePdfBtn = document.getElementById('admin-manage-pdf-btn');
       const autoBreachBtn = document.getElementById('auto-breach-btn');
+      const adminCloudStateEl = document.getElementById('admin-cloud-state');
+      const cloudConfigInput = document.getElementById('cloud-config-input');
+      const connectCloudBtn = document.getElementById('connect-cloud-btn');
+      const downloadGithubHtmlBtn = document.getElementById('download-github-html-btn');
+      const cloudConfigStatusEl = document.getElementById('cloud-config-status');
       const adminLogoutBtn = document.getElementById('admin-logout-btn');
 
       // Confetti Canvas
@@ -1077,6 +1132,7 @@
       const confettiCtx = confettiCanvas.getContext('2d');
 
       // --- Cloud Sync State ---
+      let activeCloudConfig = firebaseConfig;
       let cloudDb = null;
       let cloudUser = null;
       let currentPdfMeta = null; // { version, name, byteLength, chunkCount, isNativeEncrypted, nativePassword }
@@ -1115,13 +1171,49 @@
       // --- Cloud Sync Status Indicator ---
       function setCloudSyncStatus(label, stateType) {
         cloudSyncTextEl.textContent = label;
+        if (adminCloudStateEl) {
+          adminCloudStateEl.textContent = label;
+        }
         if (stateType === 'live') {
           cloudSyncDotEl.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#10b981]';
+          if (adminCloudStateEl) {
+            adminCloudStateEl.className = 'text-[10px] font-mono-tech font-semibold text-emerald-300';
+          }
         } else if (stateType === 'error') {
           cloudSyncDotEl.className = 'w-1.5 h-1.5 rounded-full bg-rose-400';
+          if (adminCloudStateEl) {
+            adminCloudStateEl.className = 'text-[10px] font-mono-tech font-semibold text-rose-300';
+          }
         } else {
           cloudSyncDotEl.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse';
+          if (adminCloudStateEl) {
+            adminCloudStateEl.className = 'text-[10px] font-mono-tech font-semibold text-amber-300';
+          }
         }
+      }
+
+      function parseCloudConfigInput(rawText) {
+        if (!rawText || typeof rawText !== 'string') return null;
+        const startIdx = rawText.indexOf('{');
+        const endIdx = rawText.lastIndexOf('}');
+        if (startIdx === -1 || endIdx === -1 || endIdx <= startIdx) return null;
+
+        let objLiteral = rawText.slice(startIdx, endIdx + 1);
+        // Normalize unquoted JS keys and single quotes into valid JSON
+        objLiteral = objLiteral
+          .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+          .replace(/'([^'\\]*(\\.[^'\\]*)*)'/g, '"$1"')
+          .replace(/,\s*}/g, '}');
+
+        try {
+          const parsed = JSON.parse(objLiteral);
+          if (parsed && parsed.apiKey && parsed.projectId) {
+            return parsed;
+          }
+        } catch (err) {
+          return null;
+        }
+        return null;
       }
 
       // --- Cloud Storage Operations (Public Shared Paths) ---
@@ -1254,36 +1346,32 @@
       }
 
       async function fetchPdfFromCloudChunks(meta) {
-        if (!cloudDb || !cloudUser || !meta || isFetchingPdfChunks) return;
+        if (!meta || !meta.version || !cloudDb || !cloudUser || isFetchingPdfChunks) return;
+        if (loadedPdfVersion === meta.version && protectedPdfPayload) return;
+
         isFetchingPdfChunks = true;
-        setCloudSyncStatus('FETCHING PDF...', 'syncing');
-
-        if (!isAdminAuthenticated) {
-          pdfPayloadNameEl.textContent = 'Syncing encrypted PDF...';
-        }
-
         try {
+          setCloudSyncStatus('SYNCING PDF...', 'syncing');
           const snap = await getDocs(getPdfChunksCollectionRef());
-          const matchingChunks = [];
+          const chunks = [];
           snap.forEach((docSnap) => {
             const d = docSnap.data();
             if (d && d.version === meta.version) {
-              matchingChunks.push(d);
+              chunks.push(d);
             }
           });
 
-          matchingChunks.sort((a, b) => a.index - b.index);
-
-          if (matchingChunks.length !== meta.chunkCount) {
-            setCloudSyncStatus('SYNC ERROR', 'error');
+          if (chunks.length < (meta.chunkCount || 1)) {
+            setCloudSyncStatus('LIVE SYNC', 'live');
             return;
           }
 
-          const fullBase64 = matchingChunks.map((c) => c.data).join('');
+          chunks.sort((a, b) => a.index - b.index);
+          const fullBase64 = chunks.map((c) => c.data).join('');
           const arrayBuffer = base64ToArrayBuffer(fullBase64);
 
           protectedPdfPayload = {
-            name: meta.name,
+            name: meta.name || 'protected_document.pdf',
             data: arrayBuffer,
             isNativeEncrypted: Boolean(meta.isNativeEncrypted),
             nativePassword: meta.nativePassword || ''
@@ -1293,7 +1381,7 @@
           refreshVictoryPdfBox();
           setCloudSyncStatus('LIVE SYNC', 'live');
         } catch (err) {
-          console.error('Error reconstructing synced PDF:', err);
+          console.error('Failed to fetch PDF chunks:', err);
           setCloudSyncStatus('SYNC ERROR', 'error');
         } finally {
           isFetchingPdfChunks = false;
@@ -1303,37 +1391,32 @@
       function subscribeToVaultConfig() {
         if (!cloudDb || !cloudUser) return;
         const settingsRef = getVaultSettingsDocRef();
-
         onSnapshot(
           settingsRef,
           (docSnap) => {
             setCloudSyncStatus('LIVE SYNC', 'live');
-            if (!docSnap.exists()) {
-              updatePdfPayloadUI();
-              return;
-            }
+            if (!docSnap.exists()) return;
 
-            const data = docSnap.data();
-
-            // 1. Sync Vault Password across all open browsers/devices
-            if (data.vaultPassword && typeof data.vaultPassword === 'string') {
-              currentVaultPassword = data.vaultPassword;
-              adminCurrentPasswordEl.textContent = currentVaultPassword;
-              if (isSolved) {
+            const data = docSnap.data() || {};
+            if (typeof data.vaultPassword === 'string' && data.vaultPassword.trim()) {
+              currentVaultPassword = data.vaultPassword.trim();
+              if (adminCurrentPasswordEl) {
+                adminCurrentPasswordEl.textContent = currentVaultPassword;
+              }
+              if (isSolved && passwordDisplayEl) {
                 passwordDisplayEl.textContent = currentVaultPassword;
               }
             }
 
-            // 2. Sync Protected PDF metadata & binary payload across all devices
             if (data.pdfMeta && data.pdfMeta.version) {
               currentPdfMeta = data.pdfMeta;
-              if (data.pdfMeta.version !== loadedPdfVersion) {
+              if (loadedPdfVersion !== data.pdfMeta.version) {
                 fetchPdfFromCloudChunks(data.pdfMeta);
               } else {
                 updatePdfPayloadUI();
                 refreshVictoryPdfBox();
               }
-            } else {
+            } else if (data.pdfMeta === null) {
               currentPdfMeta = null;
               loadedPdfVersion = null;
               protectedPdfPayload = null;
@@ -1341,40 +1424,134 @@
               refreshVictoryPdfBox();
             }
           },
-          (error) => {
-            console.error('Realtime listener error:', error);
+          (err) => {
+            console.error('Vault config listener error:', err);
             setCloudSyncStatus('SYNC ERROR', 'error');
           }
         );
       }
 
-      async function initCloudSync() {
-        if (!firebaseConfig) {
+      async function initCloudSync(overrideConfig) {
+        const cfg = overrideConfig || activeCloudConfig;
+        if (!cfg) {
           setCloudSyncStatus('LOCAL ONLY', 'error');
-          return;
+          return false;
         }
         try {
           setCloudSyncStatus('CONNECTING', 'syncing');
-          const app = initializeApp(firebaseConfig);
-          const auth = getAuth(app);
-          const db = getFirestore(app);
+          const appInstance = overrideConfig
+            ? initializeApp(cfg, `vault-external-${Date.now()}`)
+            : initializeApp(cfg);
+          const auth = getAuth(appInstance);
+          const db = getFirestore(appInstance);
 
-          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          if (!overrideConfig && typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
             await signInWithCustomToken(auth, __initial_auth_token);
           } else {
             await signInAnonymously(auth);
           }
 
           const user = auth.currentUser;
-          if (!user) return;
+          if (!user) return false;
 
+          activeCloudConfig = cfg;
           cloudDb = db;
           cloudUser = user;
           subscribeToVaultConfig();
+          return true;
         } catch (err) {
           console.error('Authentication/Cloud setup failed:', err);
-          setCloudSyncStatus('OFFLINE', 'error');
+          setCloudSyncStatus('LOCAL ONLY', 'error');
+          return false;
         }
+      }
+
+      function showCloudConfigStatus(msg, isError) {
+        cloudConfigStatusEl.textContent = msg;
+        cloudConfigStatusEl.className = `text-[11px] font-mono-tech text-center ${
+          isError ? 'text-rose-300' : 'text-emerald-300'
+        }`;
+        cloudConfigStatusEl.classList.remove('hidden');
+      }
+
+      async function handleConnectCloudConfig() {
+        if (!isAdminAuthenticated) return;
+        const parsed = parseCloudConfigInput(cloudConfigInput.value.trim());
+        if (!parsed) {
+          playErrorSound();
+          showCloudConfigStatus('Invalid config JSON. Must include apiKey & projectId.', true);
+          return;
+        }
+
+        showCloudConfigStatus('Connecting to cloud database...', false);
+        const ok = await initCloudSync(parsed);
+        if (ok) {
+          playSlideSound();
+          showCloudConfigStatus('Connected! Click "Export GitHub HTML" to save.', false);
+          // Push current password & PDF if already set locally
+          await saveVaultSettingsToCloud({ vaultPassword: currentVaultPassword });
+          if (protectedPdfPayload && !currentPdfMeta) {
+            await uploadProtectedPdfToCloud(protectedPdfPayload);
+          }
+        } else {
+          playErrorSound();
+          showCloudConfigStatus('Connection failed. Enable Anonymous Auth & public rules.', true);
+        }
+      }
+
+      function handleExportGithubHtml() {
+        if (!isAdminAuthenticated) return;
+        const parsedFromBox = parseCloudConfigInput(cloudConfigInput.value.trim());
+        const configToEmbed = parsedFromBox || activeCloudConfig;
+
+        if (!configToEmbed) {
+          playErrorSound();
+          showCloudConfigStatus('Paste & connect your Cloud Config first.', true);
+          return;
+        }
+
+        const docClone = document.documentElement.cloneNode(true);
+        const boardClone = docClone.querySelector('#puzzle-board');
+        if (boardClone) boardClone.innerHTML = '';
+
+        docClone.querySelectorAll('.modal-backdrop').forEach((m) => {
+          m.classList.remove('is-open');
+        });
+
+        const adminDotClone = docClone.querySelector('#admin-active-dot');
+        if (adminDotClone) adminDotClone.classList.add('hidden');
+
+        const adminAuthClone = docClone.querySelector('#admin-auth-view');
+        const adminPanelClone = docClone.querySelector('#admin-panel-view');
+        if (adminAuthClone) adminAuthClone.classList.remove('hidden');
+        if (adminPanelClone) adminPanelClone.classList.add('hidden');
+
+        const pdfAdminTagClone = docClone.querySelector('#pdf-admin-only-tag');
+        const pdfOpenBtnClone = docClone.querySelector('#open-pdf-upload-btn');
+        if (pdfAdminTagClone) pdfAdminTagClone.classList.remove('hidden');
+        if (pdfOpenBtnClone) pdfOpenBtnClone.classList.add('hidden');
+
+        const moduleScript = docClone.querySelector('script[type="module"]');
+        if (moduleScript) {
+          moduleScript.textContent = moduleScript.textContent.replace(
+            'const CUSTOM_CLOUD_CONFIG = null;',
+            `const CUSTOM_CLOUD_CONFIG = ${JSON.stringify(configToEmbed, null, 2)};`
+          );
+        }
+
+        const finalHtml = '<!DOCTYPE html>\n' + docClone.outerHTML;
+        const blob = new Blob([finalHtml], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'index.html';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+
+        playSlideSound();
+        showCloudConfigStatus('Downloaded index.html with sync built-in!', false);
       }
 
       // --- Web Audio Synthesizer ---
@@ -2295,11 +2472,14 @@
       });
 
       // Admin Mode Event Listeners
+      cloudSyncBadgeEl.addEventListener('click', openAdminModal);
       adminBtn.addEventListener('click', openAdminModal);
       adminCloseBtn.addEventListener('click', closeAdminModal);
       adminAuthForm.addEventListener('submit', handleAdminAuth);
       updateVaultPwForm.addEventListener('submit', handleUpdateVaultPassword);
       autoBreachBtn.addEventListener('click', handleAutoBreach);
+      connectCloudBtn.addEventListener('click', handleConnectCloudConfig);
+      downloadGithubHtmlBtn.addEventListener('click', handleExportGithubHtml);
       adminLogoutBtn.addEventListener('click', handleAdminLogout);
 
       // Close modals on backdrop click or Escape key
