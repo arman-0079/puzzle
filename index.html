@@ -843,7 +843,7 @@
       </div>
 
       <!-- VIEW 2: Authorized Admin Control Panel -->
-      <div id="admin-panel-view" class="hidden">
+      <div id="admin-panel-view" class="hidden max-h-[78vh] overflow-y-auto cyber-scroll pr-1">
         <div class="flex items-center gap-2.5 mb-4">
           <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-400">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -920,41 +920,98 @@
         </div>
 
         <!-- Feature 3: Global Cloud Sync Setup for GitHub / External Hosting -->
-        <div class="rounded-xl bg-slate-900/75 border border-slate-800 p-3.5 mb-4 space-y-2">
+        <div class="rounded-xl bg-slate-900/75 border border-slate-800 p-3.5 mb-4 space-y-2.5">
           <div class="flex items-center justify-between">
             <span class="text-[11px] font-mono-tech uppercase tracking-wider text-slate-400">
-              GitHub / Global Cloud Sync
+              GitHub / Global Live Sync
             </span>
             <span id="admin-cloud-state" class="text-[10px] font-mono-tech font-semibold text-amber-300">
               LOCAL ONLY
             </span>
           </div>
-          <p class="text-[11px] text-slate-400 leading-relaxed">
-            Paste your Cloud Web Config JSON below to enable cross-device sync on GitHub Pages, then download the pre-configured HTML file.
-          </p>
-          <textarea
-            id="cloud-config-input"
-            rows="3"
-            placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'
-            class="w-full px-2.5 py-2 rounded-lg bg-slate-950/90 border border-slate-700/90 text-slate-100 placeholder-slate-500 font-mono-tech text-[11px] focus:outline-none focus:border-cyan-400 transition-all resize-none"
-          ></textarea>
-          <div class="grid grid-cols-2 gap-2">
+
+          <!-- Sync Mode Selector Tabs -->
+          <div class="grid grid-cols-2 gap-1 rounded-lg bg-slate-950/90 p-1 border border-slate-800 text-[10px] font-mono-tech">
+            <button
+              id="sync-tab-github"
+              type="button"
+              class="py-1 px-2 rounded bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 font-semibold cursor-pointer"
+            >
+              1. GitHub Gist Sync
+            </button>
+            <button
+              id="sync-tab-firebase"
+              type="button"
+              class="py-1 px-2 rounded text-slate-400 hover:text-slate-200 cursor-pointer"
+            >
+              2. Cloud JSON Sync
+            </button>
+          </div>
+
+          <!-- Panel A: GitHub Gist Live Sync (Easiest for GitHub Pages) -->
+          <div id="sync-panel-github" class="space-y-2">
+            <p class="text-[11px] text-slate-400 leading-relaxed">
+              Enter your GitHub Token (<span class="text-cyan-300 font-mono-tech">gist</span> permission) to create/update a live cloud vault, then click <span class="text-emerald-300 font-semibold">Export GitHub HTML</span>.
+            </p>
+            <input
+              id="github-token-input"
+              type="password"
+              placeholder="GitHub Personal Access Token (ghp_...)"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950/90 border border-slate-700/90 text-slate-100 placeholder-slate-500 font-mono-tech text-[11px] focus:outline-none focus:border-cyan-400"
+            />
+            <input
+              id="github-gist-id-input"
+              type="text"
+              placeholder="Gist ID (auto-created if left blank)"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950/90 border border-slate-700/90 text-slate-100 placeholder-slate-500 font-mono-tech text-[11px] focus:outline-none focus:border-cyan-400"
+            />
+            <button
+              id="connect-gist-btn"
+              type="button"
+              class="w-full py-2 px-2.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/45 text-cyan-200 font-semibold text-[11px] transition-all cursor-pointer"
+            >
+              Create / Connect GitHub Live Sync
+            </button>
+          </div>
+
+          <!-- Panel B: Cloud JSON Config -->
+          <div id="sync-panel-firebase" class="hidden space-y-2">
+            <p class="text-[11px] text-slate-400 leading-relaxed">
+              Paste your Cloud Web Config JSON below (requires Anonymous Auth &amp; public rules enabled).
+            </p>
+            <textarea
+              id="cloud-config-input"
+              rows="3"
+              placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'
+              class="w-full px-2.5 py-2 rounded-lg bg-slate-950/90 border border-slate-700/90 text-slate-100 placeholder-slate-500 font-mono-tech text-[11px] focus:outline-none focus:border-cyan-400 transition-all resize-none"
+            ></textarea>
             <button
               id="connect-cloud-btn"
               type="button"
-              class="py-2 px-2.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/45 text-cyan-200 font-semibold text-[11px] transition-all cursor-pointer"
+              class="w-full py-2 px-2.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/45 text-cyan-200 font-semibold text-[11px] transition-all cursor-pointer"
             >
-              Connect Sync
+              Connect Cloud JSON
             </button>
+          </div>
+
+          <!-- Export & Instant Share Buttons -->
+          <div class="grid grid-cols-2 gap-2 pt-1">
             <button
               id="download-github-html-btn"
               type="button"
-              class="py-2 px-2.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-emerald-200 font-semibold text-[11px] transition-all cursor-pointer"
+              class="py-2 px-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-emerald-200 font-semibold text-[11px] transition-all cursor-pointer"
             >
               Export GitHub HTML
             </button>
+            <button
+              id="copy-share-link-btn"
+              type="button"
+              class="py-2 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-semibold text-[11px] transition-all cursor-pointer"
+            >
+              Copy Share URL
+            </button>
           </div>
-          <p id="cloud-config-status" class="hidden text-[11px] font-mono-tech text-center"></p>
+          <p id="cloud-config-status" class="hidden text-[11px] font-mono-tech text-center break-words"></p>
         </div>
 
         <!-- Feature 4: Logout / Lock Admin Session -->
@@ -1008,59 +1065,38 @@
       const MAX_CLOUD_PDF_BYTES = 7 * 1024 * 1024; // 7 MB max for global sync
       const PDF_CHUNK_CHAR_SIZE = 700000; // ~700 KB per chunk document (under 1 MiB limit)
 
-      // Paste your Cloud Web Config object here before uploading to GitHub Pages
-      // so every visitor automatically connects to LIVE SYNC:
+      // Embedded sync identifiers for GitHub Pages / static hosting:
+      const CUSTOM_GIST_ID = null;
       const CUSTOM_CLOUD_CONFIG = null;
 
       const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
-      const firebaseConfig =
-        typeof __firebase_config !== 'undefined'
-          ? JSON.parse(__firebase_config)
-          : CUSTOM_CLOUD_CONFIG;
 
-      function getSolvedState(size) {
-        const total = size * size;
-        const arr = [];
-        for (let i = 1; i < total; i++) arr.push(i);
-        arr.push(0);
-        return arr;
-      }
-
-      // --- Base64 <-> ArrayBuffer Utilities ---
-      function arrayBufferToBase64(buffer) {
-        const bytes = new Uint8Array(buffer);
-        const sliceSize = 0x8000;
-        let binary = '';
-        for (let i = 0; i < bytes.length; i += sliceSize) {
-          const slice = bytes.subarray(i, i + sliceSize);
-          binary += String.fromCharCode.apply(null, slice);
+      // Safely resolve Firebase config from embedded custom config or environment global
+      let firebaseConfig = CUSTOM_CLOUD_CONFIG;
+      if (!firebaseConfig && typeof __firebase_config !== 'undefined' && __firebase_config) {
+        try {
+          firebaseConfig =
+            typeof __firebase_config === 'string'
+              ? JSON.parse(__firebase_config)
+              : __firebase_config;
+        } catch (err) {
+          firebaseConfig = null;
         }
-        return btoa(binary);
       }
 
-      function base64ToArrayBuffer(base64) {
-        const binary = atob(base64);
-        const len = binary.length;
-        const bytes = new Uint8Array(len);
-        for (let i = 0; i < len; i++) {
-          bytes[i] = binary.charCodeAt(i);
-        }
-        return bytes.buffer;
-      }
-
-      // --- DOM Elements ---
+      // --- DOM Element References ---
       const headerSubtitleEl = document.getElementById('header-subtitle');
-      const mode3x3Btn = document.getElementById('mode-3x3-btn');
-      const mode4x4Btn = document.getElementById('mode-4x4-btn');
       const boardEl = document.getElementById('puzzle-board');
       const moveCounterEl = document.getElementById('move-counter');
       const timerDisplayEl = document.getElementById('timer-display');
+      const mode3x3Btn = document.getElementById('mode-3x3-btn');
+      const mode4x4Btn = document.getElementById('mode-4x4-btn');
       const shuffleBtn = document.getElementById('shuffle-btn');
       const muteBtn = document.getElementById('mute-btn');
       const iconSoundOn = document.getElementById('icon-sound-on');
       const iconSoundOff = document.getElementById('icon-sound-off');
 
-      // Protected PDF & Sync DOM Elements
+      // Cloud & PDF Payload DOM
       const pdfLockBadgeEl = document.getElementById('pdf-lock-badge');
       const cloudSyncBadgeEl = document.getElementById('cloud-sync-badge');
       const cloudSyncDotEl = document.getElementById('cloud-sync-dot');
@@ -1068,18 +1104,8 @@
       const pdfPayloadNameEl = document.getElementById('pdf-payload-name');
       const pdfAdminOnlyTag = document.getElementById('pdf-admin-only-tag');
       const openPdfUploadBtn = document.getElementById('open-pdf-upload-btn');
-      const pdfUploadModal = document.getElementById('pdf-upload-modal');
-      const pdfUploadCloseBtn = document.getElementById('pdf-upload-close-btn');
-      const pdfFileInput = document.getElementById('pdf-file-input');
-      const nativePdfPwSection = document.getElementById('native-pdf-pw-section');
-      const nativePdfPwInput = document.getElementById('native-pdf-pw-input');
-      const syncVaultPwCheckbox = document.getElementById('sync-vault-pw-checkbox');
-      const verifyNativePdfBtn = document.getElementById('verify-native-pdf-btn');
-      const pdfUploadStatusEl = document.getElementById('pdf-upload-status');
-      const loadSamplePdfBtn = document.getElementById('load-sample-pdf-btn');
-      const removePdfBtn = document.getElementById('remove-pdf-btn');
 
-      // Victory & PDF Reader DOM Elements
+      // Victory Modal DOM
       const victoryModal = document.getElementById('victory-modal');
       const passwordDisplayEl = document.getElementById('password-display');
       const copyBtn = document.getElementById('copy-btn');
@@ -1095,25 +1121,38 @@
       const finalTimeEl = document.getElementById('final-time');
       const playAgainBtn = document.getElementById('play-again-btn');
 
+      // PDF Upload Modal DOM
+      const pdfUploadModal = document.getElementById('pdf-upload-modal');
+      const pdfUploadCloseBtn = document.getElementById('pdf-upload-close-btn');
+      const pdfFileInput = document.getElementById('pdf-file-input');
+      const nativePdfPwSection = document.getElementById('native-pdf-pw-section');
+      const nativePdfPwInput = document.getElementById('native-pdf-pw-input');
+      const syncVaultPwCheckbox = document.getElementById('sync-vault-pw-checkbox');
+      const verifyNativePdfBtn = document.getElementById('verify-native-pdf-btn');
+      const pdfUploadStatusEl = document.getElementById('pdf-upload-status');
+      const loadSamplePdfBtn = document.getElementById('load-sample-pdf-btn');
+      const removePdfBtn = document.getElementById('remove-pdf-btn');
+
+      // PDF Reader Modal DOM
       const pdfReaderModal = document.getElementById('pdf-reader-modal');
       const pdfReaderTitleEl = document.getElementById('pdf-reader-title');
       const readerDownloadBtn = document.getElementById('reader-download-btn');
       const pdfReaderCloseBtn = document.getElementById('pdf-reader-close-btn');
       const pdfRenderCanvas = document.getElementById('pdf-render-canvas');
       const pdfPrevPageBtn = document.getElementById('pdf-prev-page-btn');
-      const pdfNextPageBtn = document.getElementById('pdf-next-page-btn');
       const pdfPageIndicatorEl = document.getElementById('pdf-page-indicator');
+      const pdfNextPageBtn = document.getElementById('pdf-next-page-btn');
 
-      // Admin Mode DOM Elements
+      // Admin Mode DOM
       const adminBtn = document.getElementById('admin-btn');
       const adminActiveDot = document.getElementById('admin-active-dot');
       const adminModal = document.getElementById('admin-modal');
       const adminCloseBtn = document.getElementById('admin-close-btn');
       const adminAuthView = document.getElementById('admin-auth-view');
-      const adminPanelView = document.getElementById('admin-panel-view');
       const adminAuthForm = document.getElementById('admin-auth-form');
       const adminPasswordInput = document.getElementById('admin-password-input');
       const adminErrorMsg = document.getElementById('admin-error-msg');
+      const adminPanelView = document.getElementById('admin-panel-view');
       const adminCurrentPasswordEl = document.getElementById('admin-current-password');
       const updateVaultPwForm = document.getElementById('update-vault-pw-form');
       const newVaultPasswordInput = document.getElementById('new-vault-password-input');
@@ -1121,9 +1160,17 @@
       const adminManagePdfBtn = document.getElementById('admin-manage-pdf-btn');
       const autoBreachBtn = document.getElementById('auto-breach-btn');
       const adminCloudStateEl = document.getElementById('admin-cloud-state');
+      const syncTabGithubBtn = document.getElementById('sync-tab-github');
+      const syncTabFirebaseBtn = document.getElementById('sync-tab-firebase');
+      const syncPanelGithub = document.getElementById('sync-panel-github');
+      const syncPanelFirebase = document.getElementById('sync-panel-firebase');
+      const githubTokenInput = document.getElementById('github-token-input');
+      const githubGistIdInput = document.getElementById('github-gist-id-input');
+      const connectGistBtn = document.getElementById('connect-gist-btn');
       const cloudConfigInput = document.getElementById('cloud-config-input');
       const connectCloudBtn = document.getElementById('connect-cloud-btn');
       const downloadGithubHtmlBtn = document.getElementById('download-github-html-btn');
+      const copyShareLinkBtn = document.getElementById('copy-share-link-btn');
       const cloudConfigStatusEl = document.getElementById('cloud-config-status');
       const adminLogoutBtn = document.getElementById('admin-logout-btn');
 
@@ -1131,18 +1178,9 @@
       const confettiCanvas = document.getElementById('confetti-canvas');
       const confettiCtx = confettiCanvas.getContext('2d');
 
-      // --- Cloud Sync State ---
-      let activeCloudConfig = firebaseConfig;
-      let cloudDb = null;
-      let cloudUser = null;
-      let currentPdfMeta = null; // { version, name, byteLength, chunkCount, isNativeEncrypted, nativePassword }
-      let loadedPdfVersion = null;
-      let isFetchingPdfChunks = false;
-
-      // --- Game State ---
-      let gridSize = 4; // Default 4x4 HARD level
+      // --- Game & Vault State ---
       let currentVaultPassword = DEFAULT_VAULT_PASSWORD;
-      let isAdminAuthenticated = false;
+      let gridSize = 4;
       let tiles = [];
       let tileElements = {};
       let moves = 0;
@@ -1152,40 +1190,88 @@
       let isSolved = false;
       let isMuted = false;
       let audioCtx = null;
+      let isAdminAuthenticated = false;
       let pwStatusTimeout = null;
-
-      // Protected PDF State
-      let protectedPdfPayload = null; // { name, data: ArrayBuffer, isNativeEncrypted: boolean, nativePassword: string }
-      let pendingEncryptedPdf = null; // { name, data: ArrayBuffer }
-      let activePdfDoc = null;
-      let currentPdfPage = 1;
-
-      // Touch swipe tracking
       let touchStartX = 0;
       let touchStartY = 0;
-
-      // Confetti State
       let confettiParticles = [];
       let confettiAnimId = null;
 
-      // --- Cloud Sync Status Indicator ---
-      function setCloudSyncStatus(label, stateType) {
-        cloudSyncTextEl.textContent = label;
-        if (adminCloudStateEl) {
-          adminCloudStateEl.textContent = label;
+      // Protected PDF State
+      let protectedPdfPayload = null;
+      let pendingEncryptedPdf = null;
+      let currentPdfMeta = null;
+      let loadedPdfVersion = null;
+      let isFetchingPdfChunks = false;
+      let activePdfDoc = null;
+      let currentPdfPage = 1;
+
+      // --- Cloud Sync State ---
+      let activeGistId = CUSTOM_GIST_ID;
+      let adminGithubToken = '';
+      let gistPollInterval = null;
+      let lastGistUpdatedAt = 0;
+
+      let activeCloudConfig = firebaseConfig;
+      let cloudDb = null;
+      let cloudUser = null;
+
+      // --- Utility Helpers ---
+      function getSolvedState(size) {
+        const total = size * size;
+        const arr = [];
+        for (let i = 1; i < total; i++) {
+          arr.push(i);
         }
-        if (stateType === 'live') {
+        arr.push(0);
+        return arr;
+      }
+
+      function arrayBufferToBase64(buffer) {
+        const bytes = new Uint8Array(buffer);
+        const chunkSize = 0x8000;
+        let binary = '';
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+          const sub = bytes.subarray(i, i + chunkSize);
+          binary += String.fromCharCode.apply(null, sub);
+        }
+        return btoa(binary);
+      }
+
+      function base64ToArrayBuffer(base64) {
+        const binary = atob(base64);
+        const len = binary.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        return bytes.buffer;
+      }
+
+      function setCloudSyncStatus(label, state) {
+        if (cloudSyncTextEl) cloudSyncTextEl.textContent = label;
+        if (adminCloudStateEl) adminCloudStateEl.textContent = label;
+
+        if (!cloudSyncDotEl || !cloudSyncBadgeEl) return;
+
+        if (state === 'live') {
           cloudSyncDotEl.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#10b981]';
+          cloudSyncBadgeEl.className =
+            'inline-flex items-center gap-1 text-[9px] font-mono-tech uppercase px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-400/35 cursor-pointer hover:border-emerald-300/60 transition-colors';
           if (adminCloudStateEl) {
             adminCloudStateEl.className = 'text-[10px] font-mono-tech font-semibold text-emerald-300';
           }
-        } else if (stateType === 'error') {
-          cloudSyncDotEl.className = 'w-1.5 h-1.5 rounded-full bg-rose-400';
+        } else if (state === 'syncing') {
+          cloudSyncDotEl.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse';
+          cloudSyncBadgeEl.className =
+            'inline-flex items-center gap-1 text-[9px] font-mono-tech uppercase px-1.5 py-0.2 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-400/30 cursor-pointer hover:border-cyan-300/60 transition-colors';
           if (adminCloudStateEl) {
-            adminCloudStateEl.className = 'text-[10px] font-mono-tech font-semibold text-rose-300';
+            adminCloudStateEl.className = 'text-[10px] font-mono-tech font-semibold text-cyan-300';
           }
         } else {
-          cloudSyncDotEl.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse';
+          cloudSyncDotEl.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+          cloudSyncBadgeEl.className =
+            'inline-flex items-center gap-1 text-[9px] font-mono-tech uppercase px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-300 border border-amber-400/30 cursor-pointer hover:border-amber-300/60 transition-colors';
           if (adminCloudStateEl) {
             adminCloudStateEl.className = 'text-[10px] font-mono-tech font-semibold text-amber-300';
           }
@@ -1193,30 +1279,171 @@
       }
 
       function parseCloudConfigInput(rawText) {
-        if (!rawText || typeof rawText !== 'string') return null;
-        const startIdx = rawText.indexOf('{');
-        const endIdx = rawText.lastIndexOf('}');
-        if (startIdx === -1 || endIdx === -1 || endIdx <= startIdx) return null;
-
-        let objLiteral = rawText.slice(startIdx, endIdx + 1);
-        // Normalize unquoted JS keys and single quotes into valid JSON
-        objLiteral = objLiteral
-          .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
-          .replace(/'([^'\\]*(\\.[^'\\]*)*)'/g, '"$1"')
-          .replace(/,\s*}/g, '}');
-
+        if (!rawText) return null;
         try {
-          const parsed = JSON.parse(objLiteral);
-          if (parsed && parsed.apiKey && parsed.projectId) {
+          const firstBrace = rawText.indexOf('{');
+          const lastBrace = rawText.lastIndexOf('}');
+          if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) return null;
+          const jsonCandidate = rawText.slice(firstBrace, lastBrace + 1);
+          const parsed = JSON.parse(jsonCandidate);
+          if (parsed && typeof parsed.apiKey === 'string' && typeof parsed.projectId === 'string') {
             return parsed;
           }
+          return null;
         } catch (err) {
           return null;
         }
-        return null;
       }
 
-      // --- Cloud Storage Operations (Public Shared Paths) ---
+      // --- Cloud Storage Operations (GitHub Gist + Cloud DB) ---
+      function applyRemoteVaultState(data) {
+        if (!data || typeof data !== 'object') return;
+
+        if (typeof data.vaultPassword === 'string' && data.vaultPassword.trim()) {
+          currentVaultPassword = data.vaultPassword.trim();
+          if (adminCurrentPasswordEl) {
+            adminCurrentPasswordEl.textContent = currentVaultPassword;
+          }
+          if (isSolved && passwordDisplayEl) {
+            passwordDisplayEl.textContent = currentVaultPassword;
+          }
+        }
+
+        if (data.pdfInline && data.pdfInline.base64) {
+          const ver = data.pdfInline.version || 'gist-v1';
+          if (loadedPdfVersion !== ver) {
+            try {
+              protectedPdfPayload = {
+                name: data.pdfInline.name || 'protected_document.pdf',
+                data: base64ToArrayBuffer(data.pdfInline.base64),
+                isNativeEncrypted: Boolean(data.pdfInline.isNativeEncrypted),
+                nativePassword: data.pdfInline.nativePassword || ''
+              };
+              loadedPdfVersion = ver;
+              updatePdfPayloadUI();
+              refreshVictoryPdfBox();
+            } catch (err) {
+              console.error('Failed to decode synced PDF:', err);
+            }
+          }
+        } else if (data.pdfInline === null) {
+          loadedPdfVersion = null;
+          protectedPdfPayload = null;
+          updatePdfPayloadUI();
+          refreshVictoryPdfBox();
+        }
+      }
+
+      async function fetchFromGitHubGist(gistId) {
+        if (!gistId) return false;
+        try {
+          const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}?_=${Date.now()}`, {
+            headers: { Accept: 'application/vnd.github+json' }
+          });
+          if (!res.ok) {
+            setCloudSyncStatus(`GIST ERR ${res.status}`, 'error');
+            return false;
+          }
+          const gistData = await res.json();
+          const syncFile = gistData.files && gistData.files['vault_sync.json'];
+          if (!syncFile) {
+            setCloudSyncStatus('GIST EMPTY', 'error');
+            return false;
+          }
+
+          let rawJsonText = syncFile.content || '';
+          if (syncFile.truncated && syncFile.raw_url) {
+            const rawRes = await fetch(`${syncFile.raw_url}?_=${Date.now()}`);
+            if (rawRes.ok) {
+              rawJsonText = await rawRes.text();
+            }
+          }
+
+          const parsed = JSON.parse(rawJsonText);
+          if (!parsed.updatedAt || parsed.updatedAt !== lastGistUpdatedAt) {
+            lastGistUpdatedAt = parsed.updatedAt || Date.now();
+            applyRemoteVaultState(parsed);
+          }
+          setCloudSyncStatus('LIVE SYNC', 'live');
+          return true;
+        } catch (err) {
+          console.error('GitHub Gist fetch failed:', err);
+          setCloudSyncStatus('SYNC ERROR', 'error');
+          return false;
+        }
+      }
+
+      function startGistPolling() {
+        if (gistPollInterval) clearInterval(gistPollInterval);
+        if (!activeGistId) return;
+        gistPollInterval = setInterval(() => {
+          fetchFromGitHubGist(activeGistId);
+        }, 4500);
+      }
+
+      async function pushToGitHubGist(overridePdfInline) {
+        if (!activeGistId || !adminGithubToken) return false;
+        try {
+          setCloudSyncStatus('SAVING...', 'syncing');
+          const pdfBlock =
+            overridePdfInline !== undefined
+              ? overridePdfInline
+              : protectedPdfPayload
+              ? {
+                  version: loadedPdfVersion || `${Date.now()}`,
+                  name: protectedPdfPayload.name,
+                  isNativeEncrypted: Boolean(protectedPdfPayload.isNativeEncrypted),
+                  nativePassword: protectedPdfPayload.nativePassword || '',
+                  base64: arrayBufferToBase64(protectedPdfPayload.data)
+                }
+              : null;
+
+          const stamp = Date.now();
+          const payloadObj = {
+            vaultPassword: currentVaultPassword,
+            pdfInline: pdfBlock,
+            updatedAt: stamp
+          };
+
+          const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(activeGistId)}`, {
+            method: 'PATCH',
+            headers: {
+              Accept: 'application/vnd.github+json',
+              Authorization: `Bearer ${adminGithubToken}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              files: {
+                'vault_sync.json': {
+                  content: JSON.stringify(payloadObj)
+                }
+              }
+            })
+          });
+
+          if (!res.ok) {
+            const errJson = await res.json().catch(() => ({}));
+            setCloudSyncStatus(`GIST ERR ${res.status}`, 'error');
+            showCloudConfigStatus(
+              `GitHub Sync Error (${res.status}): ${errJson.message || 'Check token permissions'}`,
+              true
+            );
+            return false;
+          }
+
+          lastGistUpdatedAt = stamp;
+          if (pdfBlock && pdfBlock.version) {
+            loadedPdfVersion = pdfBlock.version;
+          }
+          setCloudSyncStatus('LIVE SYNC', 'live');
+          return true;
+        } catch (err) {
+          console.error('GitHub Gist push failed:', err);
+          setCloudSyncStatus('SYNC ERROR', 'error');
+          return false;
+        }
+      }
+
       function getVaultSettingsDocRef() {
         return doc(cloudDb, 'artifacts', appId, 'public', 'data', 'vault_config', 'settings');
       }
@@ -1226,6 +1453,10 @@
       }
 
       async function saveVaultSettingsToCloud(updates) {
+        if (activeGistId && adminGithubToken) {
+          const gistOk = await pushToGitHubGist();
+          if (gistOk) return true;
+        }
         if (!cloudDb || !cloudUser) return false;
         try {
           setCloudSyncStatus('SAVING...', 'syncing');
@@ -1245,6 +1476,7 @@
         } catch (err) {
           console.error('Failed to save vault settings:', err);
           setCloudSyncStatus('SYNC ERROR', 'error');
+          showCloudConfigStatus(`Save failed (${err.code || 'error'}): ${err.message}`, true);
           return false;
         }
       }
@@ -1267,6 +1499,18 @@
       }
 
       async function uploadProtectedPdfToCloud(payload, onProgress) {
+        if (activeGistId && adminGithubToken) {
+          if (onProgress) onProgress('Uploading PDF to GitHub Live Sync...');
+          const ver = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+          const gistOk = await pushToGitHubGist({
+            version: ver,
+            name: payload.name,
+            isNativeEncrypted: Boolean(payload.isNativeEncrypted),
+            nativePassword: payload.nativePassword || '',
+            base64: arrayBufferToBase64(payload.data)
+          });
+          if (gistOk) return true;
+        }
         if (!cloudDb || !cloudUser) return false;
         try {
           setCloudSyncStatus('UPLOADING...', 'syncing');
@@ -1314,7 +1558,6 @@
             pdfMeta: newMeta
           });
 
-          // Remove any previous version chunks in the background
           cleanupStalePdfChunks(version);
           setCloudSyncStatus('LIVE SYNC', 'live');
           return true;
@@ -1326,6 +1569,10 @@
       }
 
       async function removeProtectedPdfFromCloud() {
+        if (activeGistId && adminGithubToken) {
+          const gistOk = await pushToGitHubGist(null);
+          if (gistOk) return true;
+        }
         if (!cloudDb || !cloudUser) return false;
         try {
           setCloudSyncStatus('REMOVING...', 'syncing');
@@ -1432,6 +1679,15 @@
       }
 
       async function initCloudSync(overrideConfig) {
+        if (!overrideConfig && activeGistId) {
+          if (githubGistIdInput) githubGistIdInput.value = activeGistId;
+          const ok = await fetchFromGitHubGist(activeGistId);
+          if (ok) {
+            startGistPolling();
+            return true;
+          }
+        }
+
         const cfg = overrideConfig || activeCloudConfig;
         if (!cfg) {
           setCloudSyncStatus('LOCAL ONLY', 'error');
@@ -1462,8 +1718,178 @@
         } catch (err) {
           console.error('Authentication/Cloud setup failed:', err);
           setCloudSyncStatus('LOCAL ONLY', 'error');
+          const code = err && err.code ? err.code : 'connection-error';
+          showCloudConfigStatus(
+            `Sync failed (${code}): Enable Anonymous Auth & public read/write rules.`,
+            true
+          );
           return false;
         }
+      }
+
+      async function handleConnectGitHubGist() {
+        if (!isAdminAuthenticated) return;
+        const token = githubTokenInput.value.trim();
+        const existingId = githubGistIdInput.value.trim() || activeGistId;
+
+        if (!token && !existingId) {
+          playErrorSound();
+          showCloudConfigStatus('Enter your GitHub Token (with gist scope) or an existing Gist ID.', true);
+          return;
+        }
+
+        if (token) {
+          adminGithubToken = token;
+        }
+
+        if (existingId) {
+          showCloudConfigStatus('Connecting to GitHub Gist...', false);
+          activeGistId = existingId;
+          githubGistIdInput.value = existingId;
+          if (adminGithubToken) {
+            const pushed = await pushToGitHubGist();
+            if (pushed) {
+              startGistPolling();
+              playSlideSound();
+              showCloudConfigStatus(
+                `Connected & synced to Gist (${existingId})! Click "Export GitHub HTML".`,
+                false
+              );
+              return;
+            }
+          } else {
+            const fetched = await fetchFromGitHubGist(existingId);
+            if (fetched) {
+              startGistPolling();
+              playSlideSound();
+              showCloudConfigStatus(
+                'Connected (Read-Only). Add GitHub Token to push updates.',
+                false
+              );
+              return;
+            }
+          }
+          playErrorSound();
+          return;
+        }
+
+        try {
+          showCloudConfigStatus('Creating live GitHub Gist...', false);
+          const stamp = Date.now();
+          const initialPayload = {
+            vaultPassword: currentVaultPassword,
+            pdfInline: protectedPdfPayload
+              ? {
+                  version: loadedPdfVersion || `${stamp}`,
+                  name: protectedPdfPayload.name,
+                  isNativeEncrypted: Boolean(protectedPdfPayload.isNativeEncrypted),
+                  nativePassword: protectedPdfPayload.nativePassword || '',
+                  base64: arrayBufferToBase64(protectedPdfPayload.data)
+                }
+              : null,
+            updatedAt: stamp
+          };
+
+          const res = await fetch('https://api.github.com/gists', {
+            method: 'POST',
+            headers: {
+              Accept: 'application/vnd.github+json',
+              Authorization: `Bearer ${adminGithubToken}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              description: 'VAULT BREACH — Global Live Sync Config & PDF',
+              public: true,
+              files: {
+                'vault_sync.json': {
+                  content: JSON.stringify(initialPayload)
+                }
+              }
+            })
+          });
+
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            playErrorSound();
+            showCloudConfigStatus(
+              `GitHub API Error (${res.status}): ${errData.message || 'Invalid token or missing gist scope'}`,
+              true
+            );
+            return;
+          }
+
+          const created = await res.json();
+          activeGistId = created.id;
+          lastGistUpdatedAt = stamp;
+          githubGistIdInput.value = created.id;
+          setCloudSyncStatus('LIVE SYNC', 'live');
+          startGistPolling();
+          playSlideSound();
+          showCloudConfigStatus(
+            `Live Gist Created (${created.id})! Now click "Export GitHub HTML" and upload to GitHub.`,
+            false
+          );
+        } catch (err) {
+          playErrorSound();
+          showCloudConfigStatus('Network error creating GitHub Gist.', true);
+        }
+      }
+
+      function applyUrlHashVaultState() {
+        try {
+          const hash = window.location.hash || '';
+          if (!hash.startsWith('#vault=')) return;
+          const encoded = decodeURIComponent(hash.slice(7));
+          const parsed = JSON.parse(atob(encoded));
+          if (parsed && typeof parsed.pw === 'string' && parsed.pw.trim()) {
+            currentVaultPassword = parsed.pw.trim();
+            if (adminCurrentPasswordEl) {
+              adminCurrentPasswordEl.textContent = currentVaultPassword;
+            }
+          }
+          if (parsed && parsed.pdf && parsed.pdf.base64) {
+            protectedPdfPayload = {
+              name: parsed.pdf.name || 'protected_document.pdf',
+              data: base64ToArrayBuffer(parsed.pdf.base64),
+              isNativeEncrypted: Boolean(parsed.pdf.isNativeEncrypted),
+              nativePassword: parsed.pdf.nativePassword || ''
+            };
+          }
+        } catch (err) {
+          // Ignore malformed hash payloads
+        }
+      }
+
+      function handleCopyLiveShareUrl() {
+        if (!isAdminAuthenticated) return;
+        const shareObj = { pw: currentVaultPassword };
+        if (protectedPdfPayload && protectedPdfPayload.data.byteLength <= 150000) {
+          shareObj.pdf = {
+            name: protectedPdfPayload.name,
+            isNativeEncrypted: Boolean(protectedPdfPayload.isNativeEncrypted),
+            nativePassword: protectedPdfPayload.nativePassword || '',
+            base64: arrayBufferToBase64(protectedPdfPayload.data)
+          };
+        }
+        const encoded = encodeURIComponent(btoa(JSON.stringify(shareObj)));
+        const baseUrl = window.location.href.split('#')[0];
+        const fullShareUrl = `${baseUrl}#vault=${encoded}`;
+
+        const textarea = document.createElement('textarea');
+        textarea.value = fullShareUrl;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          playSlideSound();
+          showCloudConfigStatus('Live Share URL copied! Anyone opening it gets your updates.', false);
+        } catch (err) {
+          showCloudConfigStatus('Could not copy URL.', true);
+        }
+        document.body.removeChild(textarea);
       }
 
       function showCloudConfigStatus(msg, isError) {
@@ -1488,7 +1914,6 @@
         if (ok) {
           playSlideSound();
           showCloudConfigStatus('Connected! Click "Export GitHub HTML" to save.', false);
-          // Push current password & PDF if already set locally
           await saveVaultSettingsToCloud({ vaultPassword: currentVaultPassword });
           if (protectedPdfPayload && !currentPdfMeta) {
             await uploadProtectedPdfToCloud(protectedPdfPayload);
@@ -1503,10 +1928,11 @@
         if (!isAdminAuthenticated) return;
         const parsedFromBox = parseCloudConfigInput(cloudConfigInput.value.trim());
         const configToEmbed = parsedFromBox || activeCloudConfig;
+        const gistIdToEmbed = githubGistIdInput.value.trim() || activeGistId;
 
-        if (!configToEmbed) {
+        if (!configToEmbed && !gistIdToEmbed) {
           playErrorSound();
-          showCloudConfigStatus('Paste & connect your Cloud Config first.', true);
+          showCloudConfigStatus('Connect GitHub Gist Sync or Cloud JSON first.', true);
           return;
         }
 
@@ -1531,12 +1957,31 @@
         if (pdfAdminTagClone) pdfAdminTagClone.classList.remove('hidden');
         if (pdfOpenBtnClone) pdfOpenBtnClone.classList.add('hidden');
 
+        const gistInputClone = docClone.querySelector('#github-gist-id-input');
+        if (gistInputClone && gistIdToEmbed) {
+          gistInputClone.setAttribute('value', gistIdToEmbed);
+        }
+        const tokenInputClone = docClone.querySelector('#github-token-input');
+        if (tokenInputClone) {
+          tokenInputClone.setAttribute('value', '');
+        }
+
         const moduleScript = docClone.querySelector('script[type="module"]');
         if (moduleScript) {
-          moduleScript.textContent = moduleScript.textContent.replace(
-            'const CUSTOM_CLOUD_CONFIG = null;',
-            `const CUSTOM_CLOUD_CONFIG = ${JSON.stringify(configToEmbed, null, 2)};`
-          );
+          let scriptText = moduleScript.textContent;
+          if (gistIdToEmbed) {
+            scriptText = scriptText.replace(
+              'const CUSTOM_GIST_ID = null;',
+              `const CUSTOM_GIST_ID = ${JSON.stringify(gistIdToEmbed)};`
+            );
+          }
+          if (configToEmbed) {
+            scriptText = scriptText.replace(
+              'const CUSTOM_CLOUD_CONFIG = null;',
+              `const CUSTOM_CLOUD_CONFIG = ${JSON.stringify(configToEmbed, null, 2)};`
+            );
+          }
+          moduleScript.textContent = scriptText;
         }
 
         const finalHtml = '<!DOCTYPE html>\n' + docClone.outerHTML;
@@ -1693,7 +2138,6 @@
         tileElements = {};
         const totalSlots = gridSize * gridSize;
 
-        // Render recessed background guides
         for (let i = 0; i < totalSlots; i++) {
           const row = Math.floor(i / gridSize);
           const col = i % gridSize;
@@ -1704,7 +2148,6 @@
           boardEl.appendChild(guide);
         }
 
-        // Render numbered sliding tiles (1 .. N-1)
         for (let num = 1; num < totalSlots; num++) {
           const wrapper = document.createElement('div');
           wrapper.className = 'tile-wrapper';
@@ -1747,10 +2190,6 @@
         }
       }
 
-      /**
-       * Shuffle from the solved state using valid non-backtracking moves
-       * so every generated puzzle is guaranteed 100% solvable.
-       */
       function shuffleBoard() {
         stopTimer();
         stopConfetti();
@@ -1772,7 +2211,6 @@
           lastEmptyIdx = emptyIdx;
         }
 
-        // Guard against accidental already-solved shuffle
         if (checkWin()) {
           const emptyIdx = tiles.indexOf(0);
           const neighbors = getAdjacentIndices(emptyIdx, gridSize);
@@ -1883,7 +2321,6 @@
           }, 2200);
         };
 
-        // Fallback textarea copy (works reliably inside sandboxed iframes)
         const textarea = document.createElement('textarea');
         textarea.value = textToCopy;
         textarea.setAttribute('readonly', '');
@@ -2100,7 +2537,6 @@
 
       // --- Protected PDF Upload, Encryption Verification & Viewer ---
       function updatePdfPayloadUI() {
-        // Restrict PDF upload/management controls strictly to authenticated Admin Mode
         if (isAdminAuthenticated) {
           pdfAdminOnlyTag.classList.add('hidden');
           openPdfUploadBtn.classList.remove('hidden');
@@ -2156,10 +2592,6 @@
         pdfUploadModal.classList.remove('is-open');
       }
 
-      /**
-       * Generate a clean, valid single-page classified PDF binary on the fly
-       * so admins can test protected PDF locking/viewing with one click.
-       */
       function createSampleClassifiedPdfBytes(passcode) {
         const safeCode = String(passcode || DEFAULT_VAULT_PASSWORD).replace(/[()\\]/g, '');
         const lines = [
@@ -2241,7 +2673,6 @@
           const docObj = await loadingTask.promise;
           await docObj.destroy();
 
-          // Standard unencrypted PDF -> lock behind the puzzle & vault passcode
           pendingEncryptedPdf = null;
           nativePdfPwSection.classList.add('hidden');
           const payload = {
@@ -2266,7 +2697,6 @@
           );
         } catch (err) {
           if (err && err.name === 'PasswordException') {
-            // Natively password-protected PDF detected!
             pendingEncryptedPdf = { name: fileName, data: arrayBuffer };
             nativePdfPwSection.classList.remove('hidden');
             nativePdfPwInput.value = '';
@@ -2425,7 +2855,6 @@
           pdfReaderModal.classList.add('is-open');
           await renderPdfPage(currentPdfPage);
         } catch (err) {
-          // Fallback to direct download if browser rendering fails
           downloadProtectedPdf();
         }
       }
@@ -2478,8 +2907,29 @@
       adminAuthForm.addEventListener('submit', handleAdminAuth);
       updateVaultPwForm.addEventListener('submit', handleUpdateVaultPassword);
       autoBreachBtn.addEventListener('click', handleAutoBreach);
+
+      syncTabGithubBtn.addEventListener('click', () => {
+        syncTabGithubBtn.className =
+          'py-1 px-2 rounded bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 font-semibold cursor-pointer';
+        syncTabFirebaseBtn.className =
+          'py-1 px-2 rounded text-slate-400 hover:text-slate-200 cursor-pointer';
+        syncPanelGithub.classList.remove('hidden');
+        syncPanelFirebase.classList.add('hidden');
+      });
+
+      syncTabFirebaseBtn.addEventListener('click', () => {
+        syncTabFirebaseBtn.className =
+          'py-1 px-2 rounded bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 font-semibold cursor-pointer';
+        syncTabGithubBtn.className =
+          'py-1 px-2 rounded text-slate-400 hover:text-slate-200 cursor-pointer';
+        syncPanelFirebase.classList.remove('hidden');
+        syncPanelGithub.classList.add('hidden');
+      });
+
+      connectGistBtn.addEventListener('click', handleConnectGitHubGist);
       connectCloudBtn.addEventListener('click', handleConnectCloudConfig);
       downloadGithubHtmlBtn.addEventListener('click', handleExportGithubHtml);
+      copyShareLinkBtn.addEventListener('click', handleCopyLiveShareUrl);
       adminLogoutBtn.addEventListener('click', handleAdminLogout);
 
       // Close modals on backdrop click or Escape key
@@ -2507,7 +2957,6 @@
           }
         }
 
-        // Ignore game movement keys while modals or inputs are focused
         const tag = document.activeElement && document.activeElement.tagName;
         if (
           tag === 'INPUT' ||
@@ -2600,6 +3049,7 @@
 
       // --- Boot Game ---
       async function bootGame() {
+        applyUrlHashVaultState();
         resizeConfettiCanvas();
         initBoardDOM();
         shuffleBoard();
