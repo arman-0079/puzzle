@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VAULT BREACH — Cyber Sliding Puzzle</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-obsidian: #050810;
+      --bg-slate: #0b1221;
+      --cyan-glow: #06b6d4;
+      --emerald-glow: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-obsidian);
+      color: #e2e8f0;
+      overflow-x: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Subtle cyber grid background texture */
+    .cyber-grid-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background-image:
+        radial-gradient(circle at 20% 15%, rgba(6, 182, 212, 0.14), transparent 42%),
+        radial-gradient(circle at 80% 85%, rgba(16, 185, 129, 0.12), transparent 45%),
+        linear-gradient(rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+      pointer-events: none;
+    }
+
+    /* Glassmorphic vault container */
+    .vault-card {
+      background: linear-gradient(155deg, rgba(15, 23, 42, 0.84), rgba(7, 11, 22, 0.92));
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(56, 189, 248, 0.18);
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.72),
+        0 0 36px rgba(6, 182, 212, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    /* Recessed puzzle board */
+    .board-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: rgba(3, 7, 16, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 1rem;
+      padding: 10px;
+      box-shadow:
+        inset 0 6px 24px rgba(0, 0, 0, 0.8),
+        0 0 0 1px rgba(6, 182, 212, 0.08);
+    }
+
+    .board-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Subtle background slot guides */
+    .slot-guide {
+      position: absolute;
+      width: calc(100% / 3);
+      height: calc(100% / 3);
+      padding: 5px;
+      pointer-events: none;
+    }
+
+    .slot-guide-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 0.75rem;
+      border: 1px dashed rgba(148, 163, 184, 0.09);
+      background: rgba(15, 23, 42, 0.28);
+    }
+
+    /* Sliding tile wrapper for smooth GPU-accelerated transforms */
+    .tile-wrapper {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: calc(100% / 3);
+      height: calc(100% / 3);
+      padding: 5px;
+      transition: transform 190ms cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+      z-index: 2;
+    }
+
+    .tile-btn {
+      width: 100%;
+      height: 100%;
+      border-radius: 0.75rem;
+      background: linear-gradient(145deg, rgba(30, 41, 59, 0.92), rgba(15, 23, 42, 0.96));
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      box-shadow:
+        0 6px 14px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      cursor: pointer;
+      user-select: none;
+      transition:
+        border-color 180ms ease,
+        box-shadow 180ms ease,
+        background 180ms ease,
+        transform 120ms ease;
+    }
+
+    .tile-btn:hover {
+      border-color: rgba(34, 211, 238, 0.65);
+      background: linear-gradient(145deg, rgba(36, 51, 74, 0.96), rgba(15, 23, 42, 0.98));
+      box-shadow:
+        0 8px 20px rgba(0, 0, 0, 0.55),
+        0 0 16px rgba(6, 182, 212, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+
+    .tile-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Correct position emerald highlight */
+    .tile-btn.is-correct {
+      border-color: rgba(16, 185, 129, 0.65);
+      background: linear-gradient(145deg, rgba(16, 55, 48, 0.55), rgba(15, 23, 42, 0.95));
+      box-shadow:
+        0 6px 16px rgba(0, 0, 0, 0.48),
+        0 0 18px rgba(16, 185, 129, 0.22),
+        inset 0 1px 0 rgba(52, 211, 153, 0.22);
+    }
+
+    .tile-btn.is-correct:hover {
+      border-color: rgba(52, 211, 153, 0.9);
+      box-shadow:
+        0 8px 20px rgba(0, 0, 0, 0.52),
+        0 0 22px rgba(16, 185, 129, 0.34),
+        inset 0 1px 0 rgba(52, 211, 153, 0.3);
+    }
+
+    .tile-number {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(1.5rem, 5vw, 2.25rem);
+      font-weight: 700;
+      color: #f1f5f9;
+      text-shadow: 0 2px 10px rgba(6, 182, 212, 0.25);
+      line-height: 1;
+    }
+
+    .tile-btn.is-correct .tile-number {
+      color: #a7f3d0;
+      text-shadow: 0 0 12px rgba(16, 185, 129, 0.45);
+    }
+
+    .tile-status-dot {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(148, 163, 184, 0.25);
+      transition: background 180ms ease, box-shadow 180ms ease;
+    }
+
+    .tile-btn.is-correct .tile-status-dot {
+      background: #10b981;
+      box-shadow: 0 0 8px #10b981;
+    }
+
+    /* Action buttons */
+    .cyber-btn {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.18), rgba(16, 185, 129, 0.14));
+      border: 1px solid rgba(34, 211, 238, 0.38);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35), 0 0 14px rgba(6, 182, 212, 0.1);
+      transition: all 180ms ease;
+    }
+
+    .cyber-btn:hover {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.28), rgba(16, 185, 129, 0.22));
+      border-color: rgba(34, 211, 238, 0.72);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 20px rgba(6, 182, 212, 0.25);
+      transform: translateY(-1px);
+    }
+
+    .cyber-btn:active {
+      transform: translateY(0) scale(0.98);
+    }
+
+    /* Confetti canvas */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 40;
+    }
+
+    /* Modal transitions */
+    .modal-backdrop {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 280ms ease;
+    }
+
+    .modal-backdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-panel {
+      transform: scale(0.92) translateY(14px);
+      transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .modal-backdrop.is-open .modal-panel {
+      transform: scale(1) translateY(0);
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 18px rgba(16, 185, 129, 0.25); }
+      50% { box-shadow: 0 0 32px rgba(16, 185, 129, 0.5); }
+    }
+
+    .vault-unlocked-badge {
+      animation: pulseGlow 2.2s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="p-4 sm:p-6">
+  <!-- Background Texture -->
+  <div class="cyber-grid-bg" aria-hidden="true"></div>
+
+  <!-- Confetti Canvas -->
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Main Game Container -->
+  <main class="relative z-10 w-full max-w-md mx-auto">
+    <section class="vault-card rounded-2xl p-5 sm:p-6">
+      <!-- Header -->
+      <header class="flex items-start justify-between gap-3 mb-5">
+        <div>
+          <div class="flex items-center gap-2 mb-1">
+            <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-cyan-500/15 border border-cyan-400/30 text-cyan-400">
+              <!-- Lock Icon -->
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </span>
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+              VAULT <span class="text-cyan-400">BREACH</span>
+            </h1>
+          </div>
+          <p class="text-xs text-slate-400 font-mono-tech tracking-wide uppercase">
+            Align sequence 1–8 to decrypt passcode
+          </p>
+        </div>
+
+        <!-- Audio Mute/Unmute Button -->
+        <button
+          id="mute-btn"
+          type="button"
+          aria-label="Toggle Sound"
+          title="Toggle Sound"
+          class="p-2.5 rounded-xl bg-slate-800/70 border border-slate-700/80 text-slate-300 hover:text-cyan-300 hover:border-cyan-400/50 transition-colors cursor-pointer"
+        >
+          <!-- Sound On Icon -->
+          <svg id="icon-sound-on" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <!-- Sound Off Icon -->
+          <svg id="icon-sound-off" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+      </header>
+
+      <!-- Stats Bar -->
+      <div class="grid grid-cols-2 gap-3 mb-5">
+        <div class="rounded-xl bg-slate-900/75 border border-slate-800 px-3.5 py-2.5 flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Moves</span>
+          <span id="move-counter" class="font-mono-tech text-lg font-bold text-cyan-300">0</span>
+        </div>
+        <div class="rounded-xl bg-slate-900/75 border border-slate-800 px-3.5 py-2.5 flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Time</span>
+          <span id="timer-display" class="font-mono-tech text-lg font-bold text-emerald-300">00:00</span>
+        </div>
+      </div>
+
+      <!-- 3x3 Puzzle Board -->
+      <div class="board-frame mb-5">
+        <div id="puzzle-board" class="board-inner" role="grid" aria-label="3 by 3 sliding tile puzzle">
+          <!-- Slot guides and tiles are dynamically rendered here -->
+        </div>
+      </div>
+
+      <!-- Controls Footer -->
+      <div class="flex flex-col gap-3">
+        <button
+          id="shuffle-btn"
+          type="button"
+          class="cyber-btn w-full py-3 px-4 rounded-xl font-semibold text-sm text-cyan-100 flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+          Shuffle / Restart
+        </button>
+
+        <p class="text-center text-xs text-slate-500">
+          Tap adjacent tiles or use <span class="text-slate-300 font-mono-tech">Arrow Keys</span> / <span class="text-slate-300 font-mono-tech">WASD</span>
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Victory / Access Granted Modal -->
+  <div
+    id="victory-modal"
+    class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="victory-title"
+  >
+    <div class="modal-panel vault-card w-full max-w-sm rounded-2xl p-6 text-center border-emerald-500/40 relative overflow-hidden">
+      <!-- Top Emerald Accent Line -->
+      <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-cyan-400 via-emerald-400 to-cyan-400"></div>
+
+      <!-- Unlocked Icon -->
+      <div class="vault-unlocked-badge mx-auto mb-4 w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center text-emerald-400">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
+        </svg>
+      </div>
+
+      <p class="font-mono-tech text-xs font-semibold uppercase tracking-[0.2em] text-emerald-400 mb-1">
+        Security Bypassed
+      </p>
+      <h2 id="victory-title" class="text-2xl font-extrabold tracking-tight text-white mb-4">
+        ACCESS GRANTED
+      </h2>
+
+      <!-- Decrypted Password Box -->
+      <div class="rounded-xl bg-slate-950/90 border border-emerald-500/35 p-4 mb-4">
+        <span class="block text-[11px] font-mono-tech uppercase tracking-widest text-slate-400 mb-1.5">
+          Vault Passcode
+        </span>
+        <div
+          id="password-display"
+          class="font-mono-tech text-2xl sm:text-3xl font-bold tracking-wider text-emerald-300 select-all"
+        >
+          <!-- Populated only when solved -->
+        </div>
+      </div>
+
+      <!-- Copy Password Button -->
+      <button
+        id="copy-btn"
+        type="button"
+        class="w-full py-2.5 px-4 mb-5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-200 font-semibold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+      >
+        <svg id="copy-icon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+        </svg>
+        <span id="copy-btn-text">Copy Password</span>
+      </button>
+
+      <!-- Final Stats -->
+      <div class="grid grid-cols-2 gap-3 mb-5">
+        <div class="rounded-xl bg-slate-900/75 border border-slate-800 py-2.5 px-3">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400">Total Moves</div>
+          <div id="final-moves" class="font-mono-tech text-lg font-bold text-cyan-300 mt-0.5">0</div>
+        </div>
+        <div class="rounded-xl bg-slate-900/75 border border-slate-800 py-2.5 px-3">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400">Time</div>
+          <div id="final-time" class="font-mono-tech text-lg font-bold text-emerald-300 mt-0.5">00:00</div>
+        </div>
+      </div>
+
+      <!-- Play Again Button -->
+      <button
+        id="play-again-btn"
+        type="button"
+        class="cyber-btn w-full py-3 px-4 rounded-xl font-semibold text-sm text-white cursor-pointer"
+      >
+        Play Again
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * VAULT BREACH — 3x3 Sliding Tile Puzzle
+     * Self-contained game logic, Web Audio synthesizer, and confetti celebration.
+     */
+    (function () {
+      'use strict';
+
+      // --- Constants ---
+      const GRID_SIZE = 3;
+      const SOLVED_STATE = [1, 2, 3, 4, 5, 6, 7, 8, 0];
+      const SHUFFLE_MOVES = 25;
+      const VAULT_PASSWORD = ['d', 'a', 'a', '@', '0', '0', '7'].join('');
+
+      // --- DOM Elements ---
+      const boardEl = document.getElementById('puzzle-board');
+      const moveCounterEl = document.getElementById('move-counter');
+      const timerDisplayEl = document.getElementById('timer-display');
+      const shuffleBtn = document.getElementById('shuffle-btn');
+      const muteBtn = document.getElementById('mute-btn');
+      const iconSoundOn = document.getElementById('icon-sound-on');
+      const iconSoundOff = document.getElementById('icon-sound-off');
+
+      const victoryModal = document.getElementById('victory-modal');
+      const passwordDisplayEl = document.getElementById('password-display');
+      const copyBtn = document.getElementById('copy-btn');
+      const copyBtnText = document.getElementById('copy-btn-text');
+      const finalMovesEl = document.getElementById('final-moves');
+      const finalTimeEl = document.getElementById('final-time');
+      const playAgainBtn = document.getElementById('play-again-btn');
+
+      const confettiCanvas = document.getElementById('confetti-canvas');
+      const confettiCtx = confettiCanvas.getContext('2d');
+
+      // --- Game State ---
+      let board = [...SOLVED_STATE];
+      let tileElements = new Map(); // tileValue (1..8) -> { wrapper, btn }
+      let moves = 0;
+      let elapsedSeconds = 0;
+      let timerInterval = null;
+      let isSolved = false;
+      let isMuted = false;
+      let audioCtx = null;
+      let copyResetTimeout = null;
+
+      // --- Confetti State ---
+      let particles = [];
+      let confettiAnimId = null;
+
+      /**
+       * Initialize Web Audio API lazily on first user interaction.
+       */
+      function getAudioContext() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+          }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      /**
+       * Play a soft, crisp cyber-mechanical click sound on tile slide.
+       */
+      function playSlideSound() {
+        if (isMuted) return;
+        try {
+          const ctx = getAudioContext();
+          if (!ctx) return;
+
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(190, now + 0.055);
+
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(now);
+          osc.stop(now + 0.065);
+        } catch (err) {
+          // Silently ignore audio errors
+        }
+      }
+
+      /**
+       * Play a celebratory vault-unlocked arpeggio chime.
+       */
+      function playUnlockSound() {
+        if (isMuted) return;
+        try {
+          const ctx = getAudioContext();
+          if (!ctx) return;
+
+          const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
+          const now = ctx.currentTime;
+
+          notes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            const start = now + idx * 0.085;
+
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, start);
+
+            gain.gain.setValueAtTime(0.001, start);
+            gain.gain.linearRampToValueAtTime(0.12, start + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + 0.42);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+
+            osc.start(start);
+            osc.stop(start + 0.45);
+          });
+        } catch (err) {
+          // Silently ignore audio errors
+        }
+      }
+
+      /**
+       * Format seconds into MM:SS.
+       */
+      function formatTime(totalSeconds) {
+        const mins = Math.floor(totalSeconds / 60);
+        const secs = totalSeconds % 60;
+        return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      }
+
+      /**
+       * Start or reset the game timer.
+       */
+      function startTimer() {
+        if (timerInterval) return;
+        timerInterval = setInterval(() => {
+          elapsedSeconds += 1;
+          timerDisplayEl.textContent = formatTime(elapsedSeconds);
+        }, 1000);
+      }
+
+      function stopTimer() {
+        if (timerInterval) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+        }
+      }
+
+      /**
+       * Build static slot guides and persistent tile DOM nodes (1..8) once.
+       * Using persistent nodes allows smooth CSS transform transitions on every move.
+       */
+      function initBoardDOM() {
+        boardEl.innerHTML = '';
+        tileElements.clear();
+
+        // Background 3x3 slot guides
+        for (let i = 0; i < 9; i++) {
+          const row = Math.floor(i / GRID_SIZE);
+          const col = i % GRID_SIZE;
+          const guide = document.createElement('div');
+          guide.className = 'slot-guide';
+          guide.style.transform = `translate3d(${col * 100}%, ${row * 100}%, 0)`;
+          guide.innerHTML = '<div class="slot-guide-inner"></div>';
+          boardEl.appendChild(guide);
+        }
+
+        // Interactive tile elements 1..8
+        for (let val = 1; val <= 8; val++) {
+          const wrapper = document.createElement('div');
+          wrapper.className = 'tile-wrapper';
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'tile-btn';
+          btn.setAttribute('aria-label', `Tile ${val}`);
+          btn.innerHTML = `
+            <span class="tile-status-dot" aria-hidden="true"></span>
+            <span class="tile-number">${val}</span>
+          `;
+
+          btn.addEventListener('click', () => handleTileClick(val));
+
+          wrapper.appendChild(btn);
+          boardEl.appendChild(wrapper);
+          tileElements.set(val, { wrapper, btn });
+        }
+      }
+
+      /**
+       * Update tile positions and correct-position emerald glow based on `board`.
+       */
+      function renderBoard() {
+        for (let index = 0; index < board.length; index++) {
+          const val = board[index];
+          if (val === 0) continue;
+
+          const row = Math.floor(index / GRID_SIZE);
+          const col = index % GRID_SIZE;
+          const tileObj = tileElements.get(val);
+
+          if (tileObj) {
+            tileObj.wrapper.style.transform = `translate3d(${col * 100}%, ${row * 100}%, 0)`;
+
+            // Highlight tile if it is in its target position
+            const isCorrect = val === index + 1;
+            tileObj.btn.classList.toggle('is-correct', isCorrect);
+          }
+        }
+      }
+
+      /**
+       * Get valid neighbor indices adjacent to a given board index.
+       */
+      function getAdjacentIndices(index) {
+        const row = Math.floor(index / GRID_SIZE);
+        const col = index % GRID_SIZE;
+        const neighbors = [];
+
+        if (row > 0) neighbors.push(index - GRID_SIZE); // Up
+        if (row < GRID_SIZE - 1) neighbors.push(index + GRID_SIZE); // Down
+        if (col > 0) neighbors.push(index - 1); // Left
+        if (col < GRID_SIZE - 1) neighbors.push(index + 1); // Right
+
+        return neighbors;
+      }
+
+      /**
+       * Check if two board indices are orthogonally adjacent.
+       */
+      function isAdjacent(idxA, idxB) {
+        const rowA = Math.floor(idxA / GRID_SIZE);
+        const colA = idxA % GRID_SIZE;
+        const rowB = Math.floor(idxB / GRID_SIZE);
+        const colB = idxB % GRID_SIZE;
+        return Math.abs(rowA - rowB) + Math.abs(colA - colB) === 1;
+      }
+
+      /**
+       * Check if the current board matches the solved state.
+       */
+      function checkWin() {
+        for (let i = 0; i < SOLVED_STATE.length; i++) {
+          if (board[i] !== SOLVED_STATE[i]) return false;
+        }
+        return true;
+      }
+
+      /**
+       * Guaranteed solvable shuffle:
+       * Start from solved state and apply 25 valid random moves without immediate backtracking.
+       */
+      function shuffleBoard() {
+        stopTimer();
+        isSolved = false;
+        moves = 0;
+        elapsedSeconds = 0;
+        moveCounterEl.textContent = '0';
+        timerDisplayEl.textContent = '00:00';
+
+        // Hide modal & clear password from DOM
+        victoryModal.classList.remove('is-open');
+        passwordDisplayEl.textContent = '';
+        stopConfetti();
+
+        board = [...SOLVED_STATE];
+        let emptyIdx = board.indexOf(0);
+        let prevEmptyIdx = -1;
+
+        for (let step = 0; step < SHUFFLE_MOVES; step++) {
+          const neighbors = getAdjacentIndices(emptyIdx).filter((idx) => idx !== prevEmptyIdx);
+          const randomNeighbor = neighbors[Math.floor(Math.random() * neighbors.length)];
+
+          // Swap empty slot with chosen neighbor
+          board[emptyIdx] = board[randomNeighbor];
+          board[randomNeighbor] = 0;
+
+          prevEmptyIdx = emptyIdx;
+          emptyIdx = randomNeighbor;
+        }
+
+        // Edge-case safeguard: ensure board is never already solved after shuffle
+        if (checkWin()) {
+          const neighbors = getAdjacentIndices(emptyIdx);
+          const pick = neighbors[0];
+          board[emptyIdx] = board[pick];
+          board[pick] = 0;
+        }
+
+        renderBoard();
+      }
+
+      /**
+       * Attempt to slide a tile at `tileIdx` into the empty slot.
+       */
+      function moveTileAtIndex(tileIdx) {
+        if (isSolved) return;
+        const emptyIdx = board.indexOf(0);
+        if (!isAdjacent(tileIdx, emptyIdx)) return;
+
+        // Start timer on first move
+        if (moves === 0 && !timerInterval) {
+          startTimer();
+        }
+
+        // Swap tile and empty slot
+        board[emptyIdx] = board[tileIdx];
+        board[tileIdx] = 0;
+
+        moves += 1;
+        moveCounterEl.textContent = String(moves);
+
+        playSlideSound();
+        renderBoard();
+
+        if (checkWin()) {
+          handleVictory();
+        }
+      }
+
+      /**
+       * Handle click/tap on a numbered tile.
+       */
+      function handleTileClick(tileVal) {
+        const tileIdx = board.indexOf(tileVal);
+        if (tileIdx !== -1) {
+          moveTileAtIndex(tileIdx);
+        }
+      }
+
+      /**
+       * Handle keyboard Arrow Keys & WASD controls.
+       * Pressing ArrowUp / W slides the tile BELOW the empty space UP into the empty space.
+       */
+      function handleKeyDown(e) {
+        if (isSolved) return;
+
+        const key = e.key.toLowerCase();
+        const emptyIdx = board.indexOf(0);
+        const emptyRow = Math.floor(emptyIdx / GRID_SIZE);
+        const emptyCol = emptyIdx % GRID_SIZE;
+
+        let targetIdx = -1;
+
+        if (key === 'arrowup' || key === 'w') {
+          if (emptyRow < GRID_SIZE - 1) targetIdx = emptyIdx + GRID_SIZE;
+        } else if (key === 'arrowdown' || key === 's') {
+          if (emptyRow > 0) targetIdx = emptyIdx - GRID_SIZE;
+        } else if (key === 'arrowleft' || key === 'a') {
+          if (emptyCol < GRID_SIZE - 1) targetIdx = emptyIdx + 1;
+        } else if (key === 'arrowright' || key === 'd') {
+          if (emptyCol > 0) targetIdx = emptyIdx - 1;
+        } else {
+          return;
+        }
+
+        e.preventDefault();
+        if (targetIdx !== -1) {
+          moveTileAtIndex(targetIdx);
+        }
+      }
+
+      /**
+       * Trigger vault-unlocked celebration and reveal the password.
+       */
+      function handleVictory() {
+        isSolved = true;
+        stopTimer();
+        playUnlockSound();
+        launchConfetti();
+
+        // Populate modal with password & stats
+        passwordDisplayEl.textContent = VAULT_PASSWORD;
+        finalMovesEl.textContent = String(moves);
+        finalTimeEl.textContent = formatTime(elapsedSeconds);
+        copyBtnText.textContent = 'Copy Password';
+
+        // Slight delay so the final tile finishes sliding before modal appears
+        setTimeout(() => {
+          victoryModal.classList.add('is-open');
+        }, 220);
+      }
+
+      /**
+       * Copy the revealed password to clipboard using iframe-safe fallback.
+       */
+      function copyPasswordToClipboard() {
+        if (!isSolved) return;
+
+        let copied = false;
+        try {
+          const tempInput = document.createElement('textarea');
+          tempInput.value = VAULT_PASSWORD;
+          tempInput.setAttribute('readonly', '');
+          tempInput.style.position = 'fixed';
+          tempInput.style.opacity = '0';
+          tempInput.style.pointerEvents = 'none';
+          document.body.appendChild(tempInput);
+          tempInput.select();
+          tempInput.setSelectionRange(0, tempInput.value.length);
+          copied = document.execCommand('copy');
+          document.body.removeChild(tempInput);
+        } catch (err) {
+          copied = false;
+        }
+
+        if (!copied && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(VAULT_PASSWORD).catch(() => {});
+        }
+
+        // Visual confirmation state
+        copyBtnText.textContent = 'Copied!';
+        if (copyResetTimeout) clearTimeout(copyResetTimeout);
+        copyResetTimeout = setTimeout(() => {
+          copyBtnText.textContent = 'Copy Password';
+        }, 2000);
+      }
+
+      /**
+       * Toggle audio mute state.
+       */
+      function toggleMute() {
+        isMuted = !isMuted;
+        iconSoundOn.classList.toggle('hidden', isMuted);
+        iconSoundOff.classList.toggle('hidden', !isMuted);
+      }
+
+      // --- Confetti Particle System ---
+      function resizeConfettiCanvas() {
+        confettiCanvas.width = window.innerWidth;
+        confettiCanvas.height = window.innerHeight;
+      }
+
+      function launchConfetti() {
+        resizeConfettiCanvas();
+        particles = [];
+        const colors = ['#06b6d4', '#10b981', '#34d399', '#38bdf8', '#f8fafc'];
+        const count = 90;
+
+        for (let i = 0; i < count; i++) {
+          particles.push({
+            x: window.innerWidth * 0.5 + (Math.random() - 0.5) * 160,
+            y: window.innerHeight * 0.45 + (Math.random() - 0.5) * 80,
+            vx: (Math.random() - 0.5) * 12,
+            vy: Math.random() * -11 - 3,
+            size: Math.random() * 6 + 4,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            rotation: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 0.2,
+            opacity: 1
+          });
+        }
+
+        if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+        animateConfetti();
+      }
+
+      function animateConfetti() {
+        confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+
+        let activeCount = 0;
+        for (const p of particles) {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.26; // Gravity
+          p.vx *= 0.99;
+          p.rotation += p.vRot;
+          p.opacity -= 0.008;
+
+          if (p.opacity > 0 && p.y < confettiCanvas.height + 30) {
+            activeCount++;
+            confettiCtx.save();
+            confettiCtx.translate(p.x, p.y);
+            confettiCtx.rotate(p.rotation);
+            confettiCtx.globalAlpha = Math.max(0, p.opacity);
+            confettiCtx.fillStyle = p.color;
+            confettiCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+            confettiCtx.restore();
+          }
+        }
+
+        if (activeCount > 0) {
+          confettiAnimId = requestAnimationFrame(animateConfetti);
+        } else {
+          stopConfetti();
+        }
+      }
+
+      function stopConfetti() {
+        if (confettiAnimId) {
+          cancelAnimationFrame(confettiAnimId);
+          confettiAnimId = null;
+        }
+        particles = [];
+        confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      }
+
+      // --- Event Listeners ---
+      shuffleBtn.addEventListener('click', shuffleBoard);
+      playAgainBtn.addEventListener('click', shuffleBoard);
+      copyBtn.addEventListener('click', copyPasswordToClipboard);
+      muteBtn.addEventListener('click', toggleMute);
+      window.addEventListener('keydown', handleKeyDown);
+      window.addEventListener('resize', resizeConfettiCanvas);
+
+      // --- Boot Game ---
+      window.onload = function () {
+        resizeConfettiCanvas();
+        initBoardDOM();
+        shuffleBoard();
+      };
+    })();
+  </script>
+</body>
+</html>
