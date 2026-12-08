@@ -405,6 +405,10 @@
               <span id="pdf-lock-badge" class="text-[9px] font-mono-tech uppercase px-1.5 py-0.2 rounded bg-slate-800 text-slate-400 border border-slate-700">
                 EMPTY
               </span>
+              <span id="cloud-sync-badge" class="inline-flex items-center gap-1 text-[9px] font-mono-tech uppercase px-1.5 py-0.2 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-400/30">
+                <span id="cloud-sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+                <span id="cloud-sync-text">CONNECTING</span>
+              </span>
             </div>
             <p id="pdf-payload-name" class="text-xs font-mono-tech text-slate-200 truncate">
               No protected PDF locked in vault
@@ -927,12 +931,25 @@
     </div>
   </div>
 
-  <script>
+  <script type="module">
     /**
      * VAULT BREACH — High-Security Sliding Tile Puzzle
      * Self-contained game logic, Web Audio synthesizer, Admin Override,
-     * Admin-only Protected PDF upload/viewer, and confetti celebration.
+     * Real-time Cross-Device Sync, Admin-only Protected PDF upload/viewer,
+     * and confetti celebration.
      */
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+    import { getAuth, signInAnonymously, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      deleteDoc,
+      onSnapshot,
+      collection,
+      getDocs
+    } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
     (function () {
       'use strict';
 
@@ -945,9 +962,12 @@
       // --- Constants ---
       const DEFAULT_VAULT_PASSWORD = ['d', 'a', 'a', '@', '0', '0', '7'].join('');
       const ADMIN_PASSWORD = ['A', 'r', '$', '0', '0', '7'].join('');
-      const STORAGE_KEY = 'vault_breach_active_password';
-      const DB_NAME = 'VaultBreachPayloadDB';
-      const DB_STORE = 'protected_pdfs';
+      const MAX_CLOUD_PDF_BYTES = 7 * 1024 * 1024; // 7 MB max for global sync
+      const PDF_CHUNK_CHAR_SIZE = 700000; // ~700 KB per chunk document (under 1 MiB limit)
+
+      const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+      const firebaseConfig =
+        typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
 
       function getSolvedState(size) {
         const total = size * size;
@@ -957,88 +977,26 @@
         return arr;
       }
 
-      /**
-       * Load persisted vault password from localStorage with safe fallback.
-       */
-      function loadVaultPassword() {
-        try {
-          const saved = window.localStorage.getItem(STORAGE_KEY);
-          if (saved && saved.trim().length > 0) {
-            return saved;
-          }
-        } catch (err) {
-          // Silently fallback if localStorage is blocked
+      // --- Base64 <-> ArrayBuffer Utilities ---
+      function arrayBufferToBase64(buffer) {
+        const bytes = new Uint8Array(buffer);
+        const sliceSize = 0x8000;
+        let binary = '';
+        for (let i = 0; i < bytes.length; i += sliceSize) {
+          const slice = bytes.subarray(i, i + sliceSize);
+          binary += String.fromCharCode.apply(null, slice);
         }
-        return DEFAULT_VAULT_PASSWORD;
+        return btoa(binary);
       }
 
-      function saveVaultPassword(newPw) {
-        try {
-          window.localStorage.setItem(STORAGE_KEY, newPw);
-        } catch (err) {
-          // Silently ignore storage quota/privacy errors
+      function base64ToArrayBuffer(base64) {
+        const binary = atob(base64);
+        const len = binary.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+          bytes[i] = binary.charCodeAt(i);
         }
-      }
-
-      // --- IndexedDB Helpers for Protected PDF Persistence ---
-      function openPayloadDB() {
-        return new Promise((resolve, reject) => {
-          if (!window.indexedDB) {
-            reject(new Error('IndexedDB unavailable'));
-            return;
-          }
-          const req = window.indexedDB.open(DB_NAME, 1);
-          req.onupgradeneeded = (e) => {
-            const db = e.target.result;
-            if (!db.objectStoreNames.contains(DB_STORE)) {
-              db.createObjectStore(DB_STORE);
-            }
-          };
-          req.onsuccess = () => resolve(req.result);
-          req.onerror = () => reject(req.error);
-        });
-      }
-
-      async function savePdfToDB(payload) {
-        try {
-          const db = await openPayloadDB();
-          return new Promise((resolve) => {
-            const tx = db.transaction(DB_STORE, 'readwrite');
-            tx.objectStore(DB_STORE).put(payload, 'active_pdf');
-            tx.oncomplete = () => resolve(true);
-            tx.onerror = () => resolve(false);
-          });
-        } catch (err) {
-          return false;
-        }
-      }
-
-      async function loadPdfFromDB() {
-        try {
-          const db = await openPayloadDB();
-          return new Promise((resolve) => {
-            const tx = db.transaction(DB_STORE, 'readonly');
-            const req = tx.objectStore(DB_STORE).get('active_pdf');
-            req.onsuccess = () => resolve(req.result || null);
-            req.onerror = () => resolve(null);
-          });
-        } catch (err) {
-          return null;
-        }
-      }
-
-      async function deletePdfFromDB() {
-        try {
-          const db = await openPayloadDB();
-          return new Promise((resolve) => {
-            const tx = db.transaction(DB_STORE, 'readwrite');
-            tx.objectStore(DB_STORE).delete('active_pdf');
-            tx.oncomplete = () => resolve(true);
-            tx.onerror = () => resolve(false);
-          });
-        } catch (err) {
-          return false;
-        }
+        return bytes.buffer;
       }
 
       // --- DOM Elements ---
@@ -1053,8 +1011,10 @@
       const iconSoundOn = document.getElementById('icon-sound-on');
       const iconSoundOff = document.getElementById('icon-sound-off');
 
-      // Protected PDF DOM Elements
+      // Protected PDF & Sync DOM Elements
       const pdfLockBadgeEl = document.getElementById('pdf-lock-badge');
+      const cloudSyncDotEl = document.getElementById('cloud-sync-dot');
+      const cloudSyncTextEl = document.getElementById('cloud-sync-text');
       const pdfPayloadNameEl = document.getElementById('pdf-payload-name');
       const pdfAdminOnlyTag = document.getElementById('pdf-admin-only-tag');
       const openPdfUploadBtn = document.getElementById('open-pdf-upload-btn');
@@ -1116,9 +1076,16 @@
       const confettiCanvas = document.getElementById('confetti-canvas');
       const confettiCtx = confettiCanvas.getContext('2d');
 
+      // --- Cloud Sync State ---
+      let cloudDb = null;
+      let cloudUser = null;
+      let currentPdfMeta = null; // { version, name, byteLength, chunkCount, isNativeEncrypted, nativePassword }
+      let loadedPdfVersion = null;
+      let isFetchingPdfChunks = false;
+
       // --- Game State ---
       let gridSize = 4; // Default 4x4 HARD level
-      let currentVaultPassword = loadVaultPassword();
+      let currentVaultPassword = DEFAULT_VAULT_PASSWORD;
       let isAdminAuthenticated = false;
       let tiles = [];
       let tileElements = {};
@@ -1144,6 +1111,271 @@
       // Confetti State
       let confettiParticles = [];
       let confettiAnimId = null;
+
+      // --- Cloud Sync Status Indicator ---
+      function setCloudSyncStatus(label, stateType) {
+        cloudSyncTextEl.textContent = label;
+        if (stateType === 'live') {
+          cloudSyncDotEl.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#10b981]';
+        } else if (stateType === 'error') {
+          cloudSyncDotEl.className = 'w-1.5 h-1.5 rounded-full bg-rose-400';
+        } else {
+          cloudSyncDotEl.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse';
+        }
+      }
+
+      // --- Cloud Storage Operations (Public Shared Paths) ---
+      function getVaultSettingsDocRef() {
+        return doc(cloudDb, 'artifacts', appId, 'public', 'data', 'vault_config', 'settings');
+      }
+
+      function getPdfChunksCollectionRef() {
+        return collection(cloudDb, 'artifacts', appId, 'public', 'data', 'vault_pdf_chunks');
+      }
+
+      async function saveVaultSettingsToCloud(updates) {
+        if (!cloudDb || !cloudUser) return false;
+        try {
+          setCloudSyncStatus('SAVING...', 'syncing');
+          const settingsRef = getVaultSettingsDocRef();
+          await setDoc(
+            settingsRef,
+            {
+              vaultPassword: currentVaultPassword,
+              pdfMeta: currentPdfMeta,
+              ...updates,
+              updatedAt: Date.now()
+            },
+            { merge: true }
+          );
+          setCloudSyncStatus('LIVE SYNC', 'live');
+          return true;
+        } catch (err) {
+          console.error('Failed to save vault settings:', err);
+          setCloudSyncStatus('SYNC ERROR', 'error');
+          return false;
+        }
+      }
+
+      async function cleanupStalePdfChunks(activeVersion) {
+        if (!cloudDb || !cloudUser) return;
+        try {
+          const snap = await getDocs(getPdfChunksCollectionRef());
+          const deletePromises = [];
+          snap.forEach((docSnap) => {
+            const d = docSnap.data();
+            if (!activeVersion || d.version !== activeVersion) {
+              deletePromises.push(deleteDoc(docSnap.ref));
+            }
+          });
+          await Promise.all(deletePromises);
+        } catch (err) {
+          // Ignore background cleanup errors
+        }
+      }
+
+      async function uploadProtectedPdfToCloud(payload, onProgress) {
+        if (!cloudDb || !cloudUser) return false;
+        try {
+          setCloudSyncStatus('UPLOADING...', 'syncing');
+          const base64Str = arrayBufferToBase64(payload.data);
+          const totalChunks = Math.max(1, Math.ceil(base64Str.length / PDF_CHUNK_CHAR_SIZE));
+          const version = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+          for (let i = 0; i < totalChunks; i++) {
+            if (onProgress) {
+              onProgress(`Syncing PDF globally (${i + 1}/${totalChunks})...`);
+            }
+            const chunkSlice = base64Str.slice(
+              i * PDF_CHUNK_CHAR_SIZE,
+              (i + 1) * PDF_CHUNK_CHAR_SIZE
+            );
+            const chunkRef = doc(
+              cloudDb,
+              'artifacts',
+              appId,
+              'public',
+              'data',
+              'vault_pdf_chunks',
+              `${version}_chunk_${i}`
+            );
+            await setDoc(chunkRef, {
+              version,
+              index: i,
+              data: chunkSlice
+            });
+          }
+
+          const newMeta = {
+            version,
+            name: payload.name,
+            byteLength: payload.data.byteLength,
+            chunkCount: totalChunks,
+            isNativeEncrypted: Boolean(payload.isNativeEncrypted),
+            nativePassword: payload.nativePassword || ''
+          };
+
+          currentPdfMeta = newMeta;
+          loadedPdfVersion = version;
+          await saveVaultSettingsToCloud({
+            vaultPassword: currentVaultPassword,
+            pdfMeta: newMeta
+          });
+
+          // Remove any previous version chunks in the background
+          cleanupStalePdfChunks(version);
+          setCloudSyncStatus('LIVE SYNC', 'live');
+          return true;
+        } catch (err) {
+          console.error('Failed to upload PDF chunks:', err);
+          setCloudSyncStatus('SYNC ERROR', 'error');
+          return false;
+        }
+      }
+
+      async function removeProtectedPdfFromCloud() {
+        if (!cloudDb || !cloudUser) return false;
+        try {
+          setCloudSyncStatus('REMOVING...', 'syncing');
+          currentPdfMeta = null;
+          loadedPdfVersion = null;
+          await saveVaultSettingsToCloud({
+            vaultPassword: currentVaultPassword,
+            pdfMeta: null
+          });
+          await cleanupStalePdfChunks(null);
+          setCloudSyncStatus('LIVE SYNC', 'live');
+          return true;
+        } catch (err) {
+          console.error('Failed to remove PDF from cloud:', err);
+          setCloudSyncStatus('SYNC ERROR', 'error');
+          return false;
+        }
+      }
+
+      async function fetchPdfFromCloudChunks(meta) {
+        if (!cloudDb || !cloudUser || !meta || isFetchingPdfChunks) return;
+        isFetchingPdfChunks = true;
+        setCloudSyncStatus('FETCHING PDF...', 'syncing');
+
+        if (!isAdminAuthenticated) {
+          pdfPayloadNameEl.textContent = 'Syncing encrypted PDF...';
+        }
+
+        try {
+          const snap = await getDocs(getPdfChunksCollectionRef());
+          const matchingChunks = [];
+          snap.forEach((docSnap) => {
+            const d = docSnap.data();
+            if (d && d.version === meta.version) {
+              matchingChunks.push(d);
+            }
+          });
+
+          matchingChunks.sort((a, b) => a.index - b.index);
+
+          if (matchingChunks.length !== meta.chunkCount) {
+            setCloudSyncStatus('SYNC ERROR', 'error');
+            return;
+          }
+
+          const fullBase64 = matchingChunks.map((c) => c.data).join('');
+          const arrayBuffer = base64ToArrayBuffer(fullBase64);
+
+          protectedPdfPayload = {
+            name: meta.name,
+            data: arrayBuffer,
+            isNativeEncrypted: Boolean(meta.isNativeEncrypted),
+            nativePassword: meta.nativePassword || ''
+          };
+          loadedPdfVersion = meta.version;
+          updatePdfPayloadUI();
+          refreshVictoryPdfBox();
+          setCloudSyncStatus('LIVE SYNC', 'live');
+        } catch (err) {
+          console.error('Error reconstructing synced PDF:', err);
+          setCloudSyncStatus('SYNC ERROR', 'error');
+        } finally {
+          isFetchingPdfChunks = false;
+        }
+      }
+
+      function subscribeToVaultConfig() {
+        if (!cloudDb || !cloudUser) return;
+        const settingsRef = getVaultSettingsDocRef();
+
+        onSnapshot(
+          settingsRef,
+          (docSnap) => {
+            setCloudSyncStatus('LIVE SYNC', 'live');
+            if (!docSnap.exists()) {
+              updatePdfPayloadUI();
+              return;
+            }
+
+            const data = docSnap.data();
+
+            // 1. Sync Vault Password across all open browsers/devices
+            if (data.vaultPassword && typeof data.vaultPassword === 'string') {
+              currentVaultPassword = data.vaultPassword;
+              adminCurrentPasswordEl.textContent = currentVaultPassword;
+              if (isSolved) {
+                passwordDisplayEl.textContent = currentVaultPassword;
+              }
+            }
+
+            // 2. Sync Protected PDF metadata & binary payload across all devices
+            if (data.pdfMeta && data.pdfMeta.version) {
+              currentPdfMeta = data.pdfMeta;
+              if (data.pdfMeta.version !== loadedPdfVersion) {
+                fetchPdfFromCloudChunks(data.pdfMeta);
+              } else {
+                updatePdfPayloadUI();
+                refreshVictoryPdfBox();
+              }
+            } else {
+              currentPdfMeta = null;
+              loadedPdfVersion = null;
+              protectedPdfPayload = null;
+              updatePdfPayloadUI();
+              refreshVictoryPdfBox();
+            }
+          },
+          (error) => {
+            console.error('Realtime listener error:', error);
+            setCloudSyncStatus('SYNC ERROR', 'error');
+          }
+        );
+      }
+
+      async function initCloudSync() {
+        if (!firebaseConfig) {
+          setCloudSyncStatus('LOCAL ONLY', 'error');
+          return;
+        }
+        try {
+          setCloudSyncStatus('CONNECTING', 'syncing');
+          const app = initializeApp(firebaseConfig);
+          const auth = getAuth(app);
+          const db = getFirestore(app);
+
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+
+          const user = auth.currentUser;
+          if (!user) return;
+
+          cloudDb = db;
+          cloudUser = user;
+          subscribeToVaultConfig();
+        } catch (err) {
+          console.error('Authentication/Cloud setup failed:', err);
+          setCloudSyncStatus('OFFLINE', 'error');
+        }
+      }
 
       // --- Web Audio Synthesizer ---
       function getAudioContext() {
@@ -1426,19 +1658,8 @@
         shuffleBoard();
       }
 
-      // --- Victory Celebration & Password Reveal ---
-      function triggerVictory() {
-        isSolved = true;
-        stopTimer();
-        playUnlockSound();
-        launchConfetti();
-
-        passwordDisplayEl.textContent = currentVaultPassword;
-        finalMovesEl.textContent = String(moves);
-        finalTimeEl.textContent = formatTime(elapsedSeconds);
-        copyBtnText.textContent = 'Copy Password';
-
-        // Populate Protected PDF Payload section if a PDF is attached
+      function refreshVictoryPdfBox() {
+        if (!isSolved) return;
         if (protectedPdfPayload) {
           victoryPdfBox.classList.remove('hidden');
           victoryPdfFilename.textContent = protectedPdfPayload.name;
@@ -1453,6 +1674,21 @@
         } else {
           victoryPdfBox.classList.add('hidden');
         }
+      }
+
+      // --- Victory Celebration & Password Reveal ---
+      function triggerVictory() {
+        isSolved = true;
+        stopTimer();
+        playUnlockSound();
+        launchConfetti();
+
+        passwordDisplayEl.textContent = currentVaultPassword;
+        finalMovesEl.textContent = String(moves);
+        finalTimeEl.textContent = formatTime(elapsedSeconds);
+        copyBtnText.textContent = 'Copy Password';
+
+        refreshVictoryPdfBox();
 
         setTimeout(() => {
           victoryModal.classList.add('is-open');
@@ -1617,12 +1853,13 @@
         vaultPwStatusEl.className = `mt-2 text-xs font-mono-tech text-center ${
           isError ? 'text-rose-300' : 'text-emerald-300'
         }`;
+        vaultPwStatusEl.classList.remove('hidden');
         pwStatusTimeout = setTimeout(() => {
           vaultPwStatusEl.classList.add('hidden');
         }, 3200);
       }
 
-      function handleUpdateVaultPassword(e) {
+      async function handleUpdateVaultPassword(e) {
         e.preventDefault();
         if (!isAdminAuthenticated) return;
 
@@ -1634,14 +1871,20 @@
         }
 
         currentVaultPassword = trimmed;
-        saveVaultPassword(currentVaultPassword);
         adminCurrentPasswordEl.textContent = currentVaultPassword;
         newVaultPasswordInput.value = '';
         if (isSolved) {
           passwordDisplayEl.textContent = currentVaultPassword;
         }
         playSlideSound();
-        showVaultPwStatus('Vault password updated & saved!', false);
+        showVaultPwStatus('Syncing new password everywhere...', false);
+
+        const ok = await saveVaultSettingsToCloud({ vaultPassword: currentVaultPassword });
+        if (ok) {
+          showVaultPwStatus('Password updated across all devices!', false);
+        } else {
+          showVaultPwStatus('Updated locally (cloud sync offline).', true);
+        }
       }
 
       function handleAutoBreach() {
@@ -1787,38 +2030,63 @@
       }
 
       async function processUploadedPdfBuffer(fileName, arrayBuffer) {
+        if (arrayBuffer.byteLength > MAX_CLOUD_PDF_BYTES) {
+          playErrorSound();
+          showPdfUploadStatus('PDF exceeds 7 MB global sync limit.', true);
+          return;
+        }
+
         if (!window.pdfjsLib) {
-          protectedPdfPayload = {
+          const payload = {
             name: fileName,
             data: arrayBuffer,
             isNativeEncrypted: false,
             nativePassword: ''
           };
-          await savePdfToDB(protectedPdfPayload);
+          protectedPdfPayload = payload;
           updatePdfPayloadUI();
-          showPdfUploadStatus(`Locked "${fileName}" into vault!`, false);
+          showPdfUploadStatus('Syncing PDF globally...', false);
+          const synced = await uploadProtectedPdfToCloud(payload, (msg) =>
+            showPdfUploadStatus(msg, false)
+          );
+          showPdfUploadStatus(
+            synced
+              ? `"${fileName}" synced across all devices!`
+              : `Locked "${fileName}" locally (cloud offline).`,
+            !synced
+          );
           return;
         }
 
         try {
           const copyForTest = arrayBuffer.slice(0);
           const loadingTask = window.pdfjsLib.getDocument({ data: new Uint8Array(copyForTest) });
-          const doc = await loadingTask.promise;
-          await doc.destroy();
+          const docObj = await loadingTask.promise;
+          await docObj.destroy();
 
           // Standard unencrypted PDF -> lock behind the puzzle & vault passcode
           pendingEncryptedPdf = null;
           nativePdfPwSection.classList.add('hidden');
-          protectedPdfPayload = {
+          const payload = {
             name: fileName,
             data: arrayBuffer,
             isNativeEncrypted: false,
             nativePassword: ''
           };
-          await savePdfToDB(protectedPdfPayload);
+          protectedPdfPayload = payload;
           updatePdfPayloadUI();
           playSlideSound();
-          showPdfUploadStatus(`"${fileName}" locked behind puzzle & vault passcode!`, false);
+          showPdfUploadStatus('Syncing PDF across all devices...', false);
+
+          const synced = await uploadProtectedPdfToCloud(payload, (msg) =>
+            showPdfUploadStatus(msg, false)
+          );
+          showPdfUploadStatus(
+            synced
+              ? `"${fileName}" locked & synced everywhere!`
+              : `"${fileName}" locked locally (cloud offline).`,
+            !synced
+          );
         } catch (err) {
           if (err && err.name === 'PasswordException') {
             // Natively password-protected PDF detected!
@@ -1864,20 +2132,19 @@
             data: new Uint8Array(copyForVerify),
             password: pw
           });
-          const doc = await loadingTask.promise;
-          await doc.destroy();
+          const docObj = await loadingTask.promise;
+          await docObj.destroy();
 
-          protectedPdfPayload = {
+          const payload = {
             name: pendingEncryptedPdf.name,
             data: pendingEncryptedPdf.data,
             isNativeEncrypted: true,
             nativePassword: pw
           };
-          await savePdfToDB(protectedPdfPayload);
+          protectedPdfPayload = payload;
 
           if (syncVaultPwCheckbox.checked) {
             currentVaultPassword = pw;
-            saveVaultPassword(currentVaultPassword);
             adminCurrentPasswordEl.textContent = currentVaultPassword;
             if (isSolved) {
               passwordDisplayEl.textContent = currentVaultPassword;
@@ -1889,7 +2156,17 @@
           nativePdfPwInput.value = '';
           updatePdfPayloadUI();
           playSlideSound();
-          showPdfUploadStatus('Encrypted PDF verified & locked in vault!', false);
+          showPdfUploadStatus('Syncing encrypted PDF everywhere...', false);
+
+          const synced = await uploadProtectedPdfToCloud(payload, (msg) =>
+            showPdfUploadStatus(msg, false)
+          );
+          showPdfUploadStatus(
+            synced
+              ? 'Encrypted PDF verified & synced across all devices!'
+              : 'Encrypted PDF verified locally (cloud offline).',
+            !synced
+          );
         } catch (err) {
           playErrorSound();
           showPdfUploadStatus('Incorrect PDF password — verification failed.', true);
@@ -1907,9 +2184,16 @@
         protectedPdfPayload = null;
         pendingEncryptedPdf = null;
         nativePdfPwSection.classList.add('hidden');
-        await deletePdfFromDB();
         updatePdfPayloadUI();
-        showPdfUploadStatus('Protected PDF removed from vault.', false);
+        showPdfUploadStatus('Removing PDF across all devices...', false);
+
+        const removed = await removeProtectedPdfFromCloud();
+        showPdfUploadStatus(
+          removed
+            ? 'Protected PDF removed everywhere.'
+            : 'Protected PDF removed locally.',
+          false
+        );
       }
 
       function downloadProtectedPdf() {
@@ -2139,12 +2423,8 @@
         resizeConfettiCanvas();
         initBoardDOM();
         shuffleBoard();
-
-        const savedPdf = await loadPdfFromDB();
-        if (savedPdf && savedPdf.data) {
-          protectedPdfPayload = savedPdf;
-        }
         updatePdfPayloadUI();
+        await initCloudSync();
       }
 
       if (document.readyState === 'loading') {
